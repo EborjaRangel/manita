@@ -18,8 +18,9 @@ export function Navbar() {
   const [open, setOpen] = useState(false);
   const role = user?.role;
   const approvedClient = role === "CLIENT" && user?.clientStatus === "APROBADO";
-  const greetingName = approvedClient ? user?.clientNombre : null;
-  const brandHref = approvedClient ? "/mis-prestamos" : "/";
+  const greetingName =
+    role === "ADMIN" ? user?.name?.trim() || "admin" : approvedClient ? user?.clientNombre : null;
+  const brandHref = role === "ADMIN" ? "/admin" : approvedClient ? "/mis-prestamos" : "/";
 
   const links =
     role === "ADMIN"

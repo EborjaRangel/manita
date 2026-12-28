@@ -1,5 +1,5 @@
-import { RegistroForm } from "@/components/RegistroForm";
+import { RegistroGate } from "@/components/RegistroGate";
 
 export default function RegistroPage() {
-  return <RegistroForm />;
+  return <RegistroGate />;
 }
