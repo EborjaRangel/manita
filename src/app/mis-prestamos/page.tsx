@@ -35,7 +35,7 @@ export default async function MisPrestamosPage() {
   return (
     <div className="space-y-6">
       <section className="card">
-        <h1 className="text-2xl font-bold text-verde-oscuro">Hola, {client.nombre}</h1>
+        <h1 className="text-2xl font-bold text-verde-oscuro">Mis datos</h1>
         <p className="mt-1 text-sm text-stone-600">
           CURP {client.curp} · Estado: {client.status}
           {client.clabe ? ` · CLABE ${client.clabe}` : ""}

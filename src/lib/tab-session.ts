@@ -11,6 +11,8 @@ export type TabSession = {
     email: string | null;
     role: "ADMIN" | "CLIENT";
     clientCurp: string | null;
+    clientNombre: string | null;
+    clientStatus: "PENDIENTE" | "APROBADO" | "RECHAZADO" | null;
   };
 };
 
@@ -20,7 +22,10 @@ export async function readTabSession(): Promise<TabSession | null> {
   const payload = readTabToken(token);
   if (!payload) return null;
 
-  const user = await prisma.user.findUnique({ where: { id: payload.id } });
+  const user = await prisma.user.findUnique({
+    where: { id: payload.id },
+    include: { client: { select: { nombre: true, status: true } } },
+  });
   if (!user) return null;
 
   return {
@@ -30,6 +35,8 @@ export async function readTabSession(): Promise<TabSession | null> {
       email: user.email,
       role: user.role === "ADMIN" ? "ADMIN" : "CLIENT",
       clientCurp: user.clientCurp,
+      clientNombre: user.client?.nombre ?? null,
+      clientStatus: user.client?.status ?? null,
     },
   };
 }

@@ -31,14 +31,21 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
               password: values.password,
             }),
           });
-          const data = (await response.json()) as { token?: string; role?: string; error?: string };
+          const data = (await response.json()) as {
+            token?: string;
+            role?: string;
+            clientStatus?: string | null;
+            error?: string;
+          };
           if (!response.ok || !data.token) {
             setError(data.error ?? "Usuario o contraseña incorrectos.");
             return;
           }
           saveTabToken(data.token);
           await refresh();
-          router.push(data.role === "ADMIN" ? "/admin" : "/");
+          router.push(
+            data.role === "ADMIN" ? "/admin" : data.clientStatus === "APROBADO" ? "/mis-prestamos" : "/",
+          );
           router.refresh();
         }}
       >

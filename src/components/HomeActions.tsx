@@ -1,10 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { useTabSession } from "@/components/TabSessionProvider";
 
 export function HomeActions() {
+  const router = useRouter();
   const { user, ready } = useTabSession();
+
+  useEffect(() => {
+    if (ready && user?.role === "CLIENT" && user.clientStatus === "APROBADO") {
+      router.replace("/mis-prestamos");
+    }
+  }, [ready, router, user]);
 
   if (!ready) {
     return (

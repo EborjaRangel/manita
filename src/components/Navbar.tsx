@@ -17,6 +17,9 @@ export function Navbar() {
   const { user, logout } = useTabSession();
   const [open, setOpen] = useState(false);
   const role = user?.role;
+  const approvedClient = role === "CLIENT" && user?.clientStatus === "APROBADO";
+  const greetingName = approvedClient ? user?.clientNombre : null;
+  const brandHref = approvedClient ? "/mis-prestamos" : "/";
 
   const links =
     role === "ADMIN"
@@ -32,7 +35,7 @@ export function Navbar() {
         ]
       : role === "CLIENT"
         ? [
-            { href: "/", label: "Inicio" },
+            ...(approvedClient ? [] : [{ href: "/", label: "Inicio" }]),
             { href: "/registro", label: "Registro" },
             { href: "/solicitar", label: "Solicitar" },
             { href: "/mis-prestamos", label: "Mis préstamos" },
@@ -41,10 +44,17 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-emerald-100 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-        <Link href="/" className="flex items-center" aria-label="Manita">
-          <ManitaLogo />
-        </Link>
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-4">
+          <Link href={brandHref} className="flex shrink-0 items-center" aria-label="Manita">
+            <ManitaLogo />
+          </Link>
+          {greetingName ? (
+            <p className="truncate border-l border-emerald-200 pl-3 text-sm font-semibold text-verde-oscuro md:text-base">
+              Hola, {greetingName}
+            </p>
+          ) : null}
+        </div>
         <button
           type="button"
           className="rounded-lg border border-emerald-200 px-3 py-2 text-sm md:hidden"

@@ -9,6 +9,8 @@ export type TabUser = {
   name: string | null;
   role: "ADMIN" | "CLIENT";
   clientCurp: string | null;
+  clientNombre: string | null;
+  clientStatus: "PENDIENTE" | "APROBADO" | "RECHAZADO" | null;
 };
 
 type TabSessionContextValue = {

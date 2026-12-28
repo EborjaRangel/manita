@@ -18,7 +18,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Usuario o contraseña incorrectos." }, { status: 401 });
   }
 
-  const user = await prisma.user.findUnique({ where: { username } });
+  const user = await prisma.user.findUnique({
+    where: { username },
+    include: { client: { select: { status: true } } },
+  });
   if (!user?.passwordHash) {
     return NextResponse.json({ error: "Usuario o contraseña incorrectos." }, { status: 401 });
   }
@@ -30,5 +33,6 @@ export async function POST(request: Request) {
   return NextResponse.json({
     token: createTabToken(user.id),
     role: user.role === "ADMIN" ? "ADMIN" : "CLIENT",
+    clientStatus: user.client?.status ?? null,
   });
 }
