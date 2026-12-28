@@ -89,7 +89,7 @@ export function toClientePrestamosView(client: ClientePrestamosSource): ClienteP
     })),
     liquidados: liquidados.map((loan) => ({
       id: loan.id,
-      label: `${formatMxn(loan.principal)} · liquidado`,
+      label: `${loan.loanNumber ? `${formatLoanRef(loan.loanNumber)} · ` : ""}${formatMxn(loan.principal)} · liquidado`,
     })),
   };
 }
