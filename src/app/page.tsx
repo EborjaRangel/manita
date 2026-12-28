@@ -9,8 +9,9 @@ export default function HomePage() {
           Préstamos claros, entre conocidos
         </h1>
         <p className="mt-3 max-w-2xl text-stone-600">
-          Manita presta de $500 a $2,000, con tasa de 8% mensual, plazo máximo de 2 meses y trato
-          cercano. Solo entran personas referidas o conocidas.
+          Manita te presta desde 500 pesos, con tasa de 8% mensual, plazo máximo de 2 meses y trato
+          cercano. Solo entran personas referidas o conocidas. No checamos buró, tu palabra y quien
+          te refiere aquí sí cuenta.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <HomeActions />
