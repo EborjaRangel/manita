@@ -81,10 +81,16 @@ export function RegistroForm() {
       const form = new FormData();
       form.set("ine", next);
       const response = await fetch("/api/ocr-ine", { method: "POST", body: form });
-      const data = (await response.json()) as {
+      const raw = await response.text();
+      let data: {
         fields?: Partial<RegistroValues> & { birthDate?: string | null };
         error?: string;
-      };
+      } = {};
+      try {
+        data = JSON.parse(raw) as typeof data;
+      } catch {
+        throw new Error("No se pudo leer la INE. Intenta de nuevo.");
+      }
       if (!response.ok) {
         if (data.error === NOT_INE_MESSAGE) {
           setFile(null);
@@ -144,7 +150,13 @@ export function RegistroForm() {
             Object.entries(formValues).forEach(([key, value]) => form.set(key, value));
             form.set("ine", file);
             const response = await fetch("/api/registro", { method: "POST", body: form });
-            const data = (await response.json()) as { error?: string };
+            const raw = await response.text();
+            let data: { error?: string } = {};
+            try {
+              data = JSON.parse(raw) as { error?: string };
+            } catch {
+              throw new Error("No se pudo guardar el registro. Intenta de nuevo.");
+            }
             if (!response.ok) {
               setMessage(data.error ?? "No se pudo guardar el registro");
               return;

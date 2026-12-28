@@ -12,7 +12,7 @@ import { readSeccionFromRegion } from "./readSeccion";
 import type { IneFields } from "./types";
 import { EMPTY_INE_FIELDS } from "./types";
 import { blockedSeccionFromCurp, isFourDigitSeccion } from "./validateSeccion";
-import { detectIneImage } from "./detectIneImage";
+import { textLooksLikeIne } from "./detectIneImage";
 import { hasVisionOcr, readIneWithVision } from "./visionIne";
 
 function scoreFields(fields: IneFields): number {
@@ -26,7 +26,7 @@ function scoreFields(fields: IneFields): number {
   return score;
 }
 
-async function readByTemplate(aligned: Buffer): Promise<IneFields> {
+async function readByTemplate(aligned: Buffer): Promise<{ fields: IneFields; text: string }> {
   const version = await detectIneVersion(aligned);
   const template = templateFor(version);
   const crops = await cropIneZones(aligned, template);
@@ -49,9 +49,31 @@ async function readByTemplate(aligned: Buffer): Promise<IneFields> {
   }
 
   return {
-    ...EMPTY_INE_FIELDS,
-    ...parsed,
-    seccion,
+    fields: {
+      ...EMPTY_INE_FIELDS,
+      ...parsed,
+      seccion,
+    },
+    text,
+  };
+}
+
+async function readWithTemplate(input: Buffer): Promise<{
+  fields: IneFields;
+  foundData: boolean;
+  isIne: boolean;
+}> {
+  const prepared = await prepareIneInput(input);
+  const turns = await orientationTurns(prepared);
+  const aligned = await alignIneBuffer(prepared, turns[0] ?? 0);
+  const read = await readByTemplate(aligned);
+  const fields = read.fields;
+  if (!isFourDigitSeccion(fields.seccion)) fields.seccion = "";
+  const foundData = hasAnyIneData(fields) || scoreFields(fields) > 0;
+  return {
+    fields,
+    foundData,
+    isIne: fields.curp.length === 18 || fields.claveElector.length === 18 || textLooksLikeIne(read.text),
   };
 }
 
@@ -60,43 +82,25 @@ export async function readInePhoto(input: Buffer): Promise<{
   foundData: boolean;
   isIne: boolean;
 }> {
-  const isIne = await detectIneImage(input);
-  if (!isIne) {
-    return {
-      fields: { ...EMPTY_INE_FIELDS },
-      foundData: false,
-      isIne: false,
-    };
-  }
-
   if (hasVisionOcr()) {
     try {
-      const fields = await readIneWithVision(input);
-      console.log("ChatCoyo INE vision", {
-        curp: Boolean(fields.curp),
-        clave: Boolean(fields.claveElector),
-        names: [fields.apellidoPaterno, fields.apellidoMaterno, fields.nombre].filter(Boolean).length,
-        seccion: Boolean(fields.seccion),
+      const result = await readIneWithVision(input);
+      console.log("INE vision", {
+        isIne: result.isIne,
+        curp: Boolean(result.fields.curp),
+        clave: Boolean(result.fields.claveElector),
+        names: [result.fields.apellidoPaterno, result.fields.apellidoMaterno, result.fields.nombre].filter(Boolean).length,
+        seccion: Boolean(result.fields.seccion),
       });
       return {
-        fields,
-        foundData: hasAnyIneData(fields) || scoreFields(fields) > 0,
-        isIne: true,
+        fields: result.fields,
+        foundData: hasAnyIneData(result.fields) || scoreFields(result.fields) > 0,
+        isIne: result.isIne,
       };
     } catch (error) {
       console.error("No se pudo leer la INE con visión, se usa OCR", error);
     }
   }
 
-  const prepared = await prepareIneInput(input);
-  const turns = await orientationTurns(prepared);
-  const aligned = await alignIneBuffer(prepared, turns[0] ?? 0);
-  const fields = await readByTemplate(aligned);
-  if (!isFourDigitSeccion(fields.seccion)) fields.seccion = "";
-
-  return {
-    fields,
-    foundData: hasAnyIneData(fields) || scoreFields(fields) > 0,
-    isIne: true,
-  };
+  return readWithTemplate(input);
 }
