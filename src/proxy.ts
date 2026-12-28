@@ -1,26 +1,13 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/", "/login", "/registro", "/recuperar", "/privacidad", "/api/auth", "/api/registro", "/api/recuperar", "/api/ocr-ine", "/api/cron"];
-
 export function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-  const isPublic =
-    PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`)) ||
-    pathname.startsWith("/_next") ||
-    pathname.startsWith("/tesseract");
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-manita-path", `${request.nextUrl.pathname}${request.nextUrl.search}`);
 
-  const sessionToken =
-    request.cookies.get("authjs.session-token")?.value ||
-    request.cookies.get("__Secure-authjs.session-token")?.value;
-
-  if (!isPublic && !sessionToken && !pathname.startsWith("/api/ocr-ine")) {
-    const login = new URL("/login", request.url);
-    login.searchParams.set("next", pathname);
-    return NextResponse.redirect(login);
-  }
-
-  const response = NextResponse.next();
+  const response = NextResponse.next({
+    request: { headers: requestHeaders },
+  });
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");

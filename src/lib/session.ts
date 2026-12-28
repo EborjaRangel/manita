@@ -1,10 +1,16 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { readTabSession } from "@/lib/tab-session";
+
+async function loginRedirect() {
+  const path = (await headers()).get("x-manita-path") || "/";
+  redirect(`/continuar?next=${encodeURIComponent(path)}`);
+}
 
 export async function requireSession() {
-  const session = await auth();
-  if (!session?.user?.id) redirect("/login");
-  return session;
+  const session = await readTabSession();
+  if (!session?.user?.id) await loginRedirect();
+  return session!;
 }
 
 export async function requireAdmin() {

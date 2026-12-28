@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { signOut, useSession } from "next-auth/react";
 import { useState } from "react";
 import { ManitaLogo } from "@/components/ManitaLogo";
+import { useTabSession } from "@/components/TabSessionProvider";
 
 const publicLinks = [
   { href: "/", label: "Inicio" },
@@ -14,9 +14,9 @@ const publicLinks = [
 
 export function Navbar() {
   const pathname = usePathname();
-  const { data } = useSession();
+  const { user, logout } = useTabSession();
   const [open, setOpen] = useState(false);
-  const role = data?.user?.role;
+  const role = user?.role;
 
   const links =
     role === "ADMIN"
@@ -62,8 +62,8 @@ export function Navbar() {
               {link.label}
             </Link>
           ))}
-          {data?.user ? (
-            <button type="button" className="btn-secondary" onClick={() => signOut({ callbackUrl: "/" })}>
+          {user ? (
+            <button type="button" className="btn-secondary" onClick={logout}>
               Salir
             </button>
           ) : null}
@@ -76,8 +76,8 @@ export function Navbar() {
               {link.label}
             </Link>
           ))}
-          {data?.user ? (
-            <button type="button" className="btn-secondary" onClick={() => signOut({ callbackUrl: "/" })}>
+          {user ? (
+            <button type="button" className="btn-secondary" onClick={logout}>
               Salir
             </button>
           ) : null}

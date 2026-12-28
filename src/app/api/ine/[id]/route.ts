@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { auth } from "@/lib/tab-session";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {

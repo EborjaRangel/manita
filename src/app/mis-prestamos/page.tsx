@@ -4,6 +4,7 @@ import { formatMxDate, toIsoDate } from "@/lib/dates";
 import { loanBalance, refreshOverdueLoans } from "@/lib/loan-service";
 import { formatMxn, toNumber } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
+import { AuthFileLink } from "@/components/AuthFileLink";
 import { requireClient } from "@/lib/session";
 
 export default async function MisPrestamosPage() {
@@ -58,9 +59,9 @@ export default async function MisPrestamosPage() {
               ))}
             </ul>
             {loan.disbursement?.receiptMimeType ? (
-              <a className="text-sm text-verde-oscuro underline" href={`/api/comprobante/${loan.disbursement.id}`}>
+              <AuthFileLink className="text-sm text-verde-oscuro underline" href={`/api/comprobante/${loan.disbursement.id}`}>
                 Ver comprobante del depósito
-              </a>
+              </AuthFileLink>
             ) : null}
             {loan.penalty ? (
               <p className="text-sm text-red-700">

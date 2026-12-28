@@ -13,9 +13,9 @@ import {
   assessImageQuality,
   retakeReason,
 } from "@/lib/ine/imageQuality";
-import { INE_READ_FALLBACK_MESSAGE, NOT_INE_MESSAGE } from "@/lib/ine/messages";
+import { INE_READ_FALLBACK_MESSAGE, INE_READ_RETRY_MESSAGE, NOT_INE_MESSAGE } from "@/lib/ine/messages";
 import { registroSchema } from "@/lib/validations";
-import { signIn } from "next-auth/react";
+import { installTabFetch, saveTabToken } from "@/lib/tab-session-client";
 
 type RegistroValues = {
   username: string;
@@ -82,7 +82,14 @@ export function RegistroForm() {
     try {
       const form = new FormData();
       form.set("ine", next);
-      const response = await fetch("/api/ocr-ine", { method: "POST", body: form });
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 30_000);
+      let response: Response;
+      try {
+        response = await fetch("/api/ocr-ine", { method: "POST", body: form, signal: controller.signal });
+      } finally {
+        window.clearTimeout(timer);
+      }
       const raw = await response.text();
       let data: {
         fields?: Partial<RegistroValues> & { birthDate?: string | null };
@@ -92,7 +99,7 @@ export function RegistroForm() {
       try {
         data = JSON.parse(raw) as typeof data;
       } catch {
-        throw new Error("No se pudo leer la INE. Intenta de nuevo.");
+        throw new Error(INE_READ_RETRY_MESSAGE);
       }
       if (!response.ok) {
         if (data.error === NOT_INE_MESSAGE) {
@@ -102,7 +109,7 @@ export function RegistroForm() {
           setIneProof("");
           throw new Error(NOT_INE_MESSAGE);
         }
-        setMessage(INE_READ_FALLBACK_MESSAGE);
+        setMessage(data.error ?? INE_READ_RETRY_MESSAGE);
         return;
       }
       const curp = data.fields?.curp ?? "";
@@ -124,7 +131,8 @@ export function RegistroForm() {
           : INE_READ_FALLBACK_MESSAGE,
       );
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "No se pudo leer la INE");
+      const timedOut = error instanceof DOMException && error.name === "AbortError";
+      setMessage(timedOut ? INE_READ_RETRY_MESSAGE : error instanceof Error ? error.message : INE_READ_RETRY_MESSAGE);
     } finally {
       setBusy(false);
     }
@@ -174,16 +182,22 @@ export function RegistroForm() {
               setMessage(data.error ?? "No se pudo guardar el registro");
               return;
             }
-            const signed = await signIn("credentials", {
-              username: formValues.username.trim().toLowerCase(),
-              password: formValues.password,
-              redirect: false,
+            installTabFetch();
+            const loginResponse = await fetch("/api/auth/entrar", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                username: formValues.username.trim().toLowerCase(),
+                password: formValues.password,
+              }),
             });
-            if (!signed || signed.error) {
+            const loginData = (await loginResponse.json()) as { token?: string };
+            if (!loginResponse.ok || !loginData.token) {
               setMessage("Tu cuenta quedó creada. Entra con tu usuario y contraseña.");
               router.push("/login");
               return;
             }
+            saveTabToken(loginData.token);
             router.push("/mis-prestamos");
             router.refresh();
           } catch (error) {

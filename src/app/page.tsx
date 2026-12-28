@@ -1,9 +1,6 @@
-import Link from "next/link";
-import { auth } from "@/lib/auth";
+import { HomeActions } from "@/components/HomeActions";
 
-export default async function HomePage() {
-  const session = await auth();
-
+export default function HomePage() {
   return (
     <div className="space-y-8">
       <section className="card bg-gradient-to-br from-white to-emerald-50">
@@ -16,23 +13,7 @@ export default async function HomePage() {
           cercano. Solo entran personas referidas o conocidas.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
-          {session?.user ? (
-            <Link href={session.user.role === "ADMIN" ? "/admin" : "/solicitar"} className="btn">
-              Continuar
-            </Link>
-          ) : (
-            <>
-              <Link href="/registro" className="btn">
-                Registrarse
-              </Link>
-              <Link href="/login" className="btn-secondary">
-                Entrar
-              </Link>
-            </>
-          )}
-          <Link href="/privacidad" className="btn-secondary">
-            Cómo cuidamos tus datos
-          </Link>
+          <HomeActions />
         </div>
       </section>
     </div>

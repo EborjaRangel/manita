@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ApproveButtons } from "@/components/AdminActions";
+import { AuthFileLink } from "@/components/AuthFileLink";
 
 const ESTADOS = ["PENDIENTE", "APROBADO", "RECHAZADO"] as const;
 type EstadoRegistro = (typeof ESTADOS)[number];
@@ -86,9 +87,9 @@ export function RegistrosBoard({
             </p>
           ) : null}
           {client.ineId ? (
-            <a className="text-sm text-verde-oscuro underline" href={`/api/ine/${client.ineId}`}>
+            <AuthFileLink className="text-sm text-verde-oscuro underline" href={`/api/ine/${client.ineId}`}>
               Ver INE
-            </a>
+            </AuthFileLink>
           ) : null}
           {client.status === "PENDIENTE" ? <ApproveButtons curp={client.curp} /> : null}
         </article>

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { auth } from "@/lib/tab-session";
 import { disburseLoan } from "@/lib/loan-service";
 import { formatMxn } from "@/lib/money";
 import { prisma } from "@/lib/prisma";

@@ -1,6 +1,7 @@
 import { loanBalance, refreshOverdueLoans } from "@/lib/loan-service";
 import { formatMxn, toNumber } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
+import { AuthFileLink } from "@/components/AuthFileLink";
 import { requireAdmin } from "@/lib/session";
 import { depositReceiptMessage, whatsappLink } from "@/lib/whatsapp";
 
@@ -59,9 +60,9 @@ export default async function CarteraPage() {
                   >
                     Enviar comprobante por WhatsApp
                   </a>
-                  <a className="btn-secondary" href={`/api/comprobante/${loan.disbursement.id}`} target="_blank" rel="noreferrer">
+                  <AuthFileLink className="btn-secondary" href={`/api/comprobante/${loan.disbursement.id}`}>
                     Ver comprobante
-                  </a>
+                  </AuthFileLink>
                 </>
               ) : null}
             </div>

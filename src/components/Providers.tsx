@@ -1,7 +1,10 @@
 "use client";
 
-import { SessionProvider } from "next-auth/react";
+import { TabSessionProvider } from "@/components/TabSessionProvider";
+import { installTabFetch } from "@/lib/tab-session-client";
+
+installTabFetch();
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  return <SessionProvider>{children}</SessionProvider>;
+  return <TabSessionProvider>{children}</TabSessionProvider>;
 }

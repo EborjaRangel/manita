@@ -83,23 +83,19 @@ export async function readInePhoto(input: Buffer): Promise<{
   isIne: boolean;
 }> {
   if (hasVisionOcr()) {
-    try {
-      const result = await readIneWithVision(input);
-      console.log("INE vision", {
-        isIne: result.isIne,
-        curp: Boolean(result.fields.curp),
-        clave: Boolean(result.fields.claveElector),
-        names: [result.fields.apellidoPaterno, result.fields.apellidoMaterno, result.fields.nombre].filter(Boolean).length,
-        seccion: Boolean(result.fields.seccion),
-      });
-      return {
-        fields: result.fields,
-        foundData: hasAnyIneData(result.fields) || scoreFields(result.fields) > 0,
-        isIne: result.isIne,
-      };
-    } catch (error) {
-      console.error("No se pudo leer la INE con visión, se usa OCR", error);
-    }
+    const result = await readIneWithVision(input);
+    console.log("INE vision", {
+      isIne: result.isIne,
+      curp: Boolean(result.fields.curp),
+      clave: Boolean(result.fields.claveElector),
+      names: [result.fields.apellidoPaterno, result.fields.apellidoMaterno, result.fields.nombre].filter(Boolean).length,
+      seccion: Boolean(result.fields.seccion),
+    });
+    return {
+      fields: result.fields,
+      foundData: hasAnyIneData(result.fields) || scoreFields(result.fields) > 0,
+      isIne: result.isIne,
+    };
   }
 
   return readWithTemplate(input);

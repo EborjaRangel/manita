@@ -38,11 +38,7 @@ async function detectIneWithOcr(input: Buffer): Promise<boolean> {
 
 export async function detectIneImage(input: Buffer): Promise<boolean> {
   if (hasVisionOcr()) {
-    try {
-      return (await readIneWithVision(input)).isIne;
-    } catch (error) {
-      console.error("No se pudo revisar si la imagen es INE", error);
-    }
+    return (await readIneWithVision(input)).isIne;
   }
   return detectIneWithOcr(input);
 }

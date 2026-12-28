@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { auth } from "@/lib/tab-session";
 import { requestLoan } from "@/lib/loan-service";
 import { loanRequestSchema } from "@/lib/validations";
 import { clientIp, rateLimit } from "@/lib/rate-limit";

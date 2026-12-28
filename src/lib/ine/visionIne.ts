@@ -138,7 +138,7 @@ async function readWithGemini(jpeg: Buffer, apiKey: string): Promise<IneVisionRe
       };
       if (withSchema) generationConfig.responseSchema = RESPONSE_SCHEMA;
       return fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
         {
           method: "POST",
           signal: controller.signal,
@@ -174,6 +174,7 @@ async function readWithGemini(jpeg: Buffer, apiKey: string): Promise<IneVisionRe
     if (!text.trim()) throw new Error("Gemini no devolvió texto");
     const result = asVisionRead(parseJsonObject(text));
     console.log("INE vision", {
+      model: "gemini-3.1-flash-lite",
       ms: Date.now() - started,
       isIne: result.isIne,
       curp: Boolean(result.fields.curp),

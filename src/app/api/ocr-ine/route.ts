@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { birthDateFromCurp } from "@/lib/dates";
 import { issueIneProof } from "@/lib/ine/ineProof";
-import { NOT_INE_MESSAGE } from "@/lib/ine/messages";
+import { INE_READ_RETRY_MESSAGE, NOT_INE_MESSAGE } from "@/lib/ine/messages";
 import { readInePhoto } from "@/lib/ine/readInePhoto";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("No se pudo leer la INE", error);
     return NextResponse.json(
-      { error: "No se pudo leer la INE. Revisa los datos o prueba con otra imagen." },
+      { error: INE_READ_RETRY_MESSAGE },
       { status: 500 },
     );
   }

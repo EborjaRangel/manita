@@ -2,12 +2,16 @@
 
 import { Form, Formik } from "formik";
 import Link from "next/link";
-import { signIn } from "next-auth/react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FormField } from "@/components/FormField";
+import { useTabSession } from "@/components/TabSessionProvider";
+import { installTabFetch, saveTabToken } from "@/lib/tab-session-client";
 import { loginSchema } from "@/lib/validations";
 
 export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
+  const router = useRouter();
+  const { refresh } = useTabSession();
   const [error, setError] = useState("");
 
   return (
@@ -18,17 +22,24 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
         validationSchema={loginSchema}
         onSubmit={async (values) => {
           setError("");
-          const result = await signIn("credentials", {
-            username: values.username.trim().toLowerCase(),
-            password: values.password,
-            redirect: false,
+          installTabFetch();
+          const response = await fetch("/api/auth/entrar", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              username: values.username.trim().toLowerCase(),
+              password: values.password,
+            }),
           });
-          if (!result || result.error) {
-            setError("Usuario o contraseña incorrectos.");
+          const data = (await response.json()) as { token?: string; role?: string; error?: string };
+          if (!response.ok || !data.token) {
+            setError(data.error ?? "Usuario o contraseña incorrectos.");
             return;
           }
-          const session = await fetch("/api/auth/session").then((response) => response.json());
-          window.location.href = session?.user?.role === "ADMIN" ? "/admin" : "/";
+          saveTabToken(data.token);
+          await refresh();
+          router.push(data.role === "ADMIN" ? "/admin" : "/");
+          router.refresh();
         }}
       >
         {({ isSubmitting }) => (
@@ -46,9 +57,7 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
         No recuerdo la contraseña
       </Link>
       {googleEnabled ? (
-        <button type="button" className="btn-secondary w-full" onClick={() => signIn("google", { callbackUrl: "/" })}>
-          Continuar con Google
-        </button>
+        <p className="text-sm text-stone-600">El acceso con Google no está disponible en esta pantalla.</p>
       ) : null}
       <p className="text-sm text-stone-600">
         ¿Aún no tienes cuenta?{" "}
