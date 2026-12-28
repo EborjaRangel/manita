@@ -45,9 +45,18 @@ export function ClientePrestamosPanel({
       <section className="card">
         <h2 className="text-lg font-semibold">Pagos hechos</h2>
         {client.pagos.length === 0 ? <p className="mt-2 text-sm text-stone-600">Aún no hay pagos registrados.</p> : null}
-        <ul className="mt-2 space-y-1 text-sm">
+        <ul className="mt-2 space-y-3 text-sm">
           {client.pagos.map((pago) => (
-            <li key={pago.id}>{pago.label}</li>
+            <li key={pago.id}>
+              <p>{pago.label}</p>
+              {pago.details.length > 0 ? (
+                <ul className="mt-1 space-y-0.5 text-stone-600">
+                  {pago.details.map((detail, index) => (
+                    <li key={`${pago.id}-${index}`}>{detail}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </li>
           ))}
         </ul>
       </section>

@@ -18,7 +18,17 @@ export default async function MisPrestamosPage() {
         include: {
           installments: { orderBy: { number: "asc" } },
           penalty: true,
-          payments: true,
+          payments: {
+            orderBy: { paidAt: "desc" },
+            include: {
+              allocations: {
+                include: {
+                  installment: { select: { number: true, loanId: true } },
+                  penalty: { select: { loanId: true } },
+                },
+              },
+            },
+          },
           disbursement: { select: { id: true, receiptMimeType: true } },
         },
       },

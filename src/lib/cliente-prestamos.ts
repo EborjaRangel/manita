@@ -25,6 +25,11 @@ export type ClientePrestamosLoanSource = {
     amount: MoneyValue;
     paidAt: Date;
     status: string;
+    allocations: Array<{
+      amount: MoneyValue;
+      installment: { number: number; loanId: string } | null;
+      penalty: { loanId: string } | null;
+    }>;
   }>;
   disbursement: { id: string; receiptMimeType: string | null } | null;
 };
@@ -48,14 +53,17 @@ export type ClientePrestamosView = {
     receiptHref: string | null;
     penaltyLabel: string | null;
   }>;
-  pagos: Array<{ id: string; label: string }>;
+  pagos: Array<{ id: string; label: string; details: string[] }>;
   liquidados: Array<{ id: string; label: string }>;
 };
 
 export function toClientePrestamosView(client: ClientePrestamosSource): ClientePrestamosView {
   const abiertos = client.loans.filter((loan) => loan.status !== "LIQUIDADO" && loan.status !== "RECHAZADO");
   const liquidados = client.loans.filter((loan) => loan.status === "LIQUIDADO");
-  const pagos = client.loans.flatMap((loan) => loan.payments);
+  const loanById = new Map(client.loans.map((loan) => [loan.id, loan]));
+  const pagos = client.loans.flatMap((loan) =>
+    loan.payments.map((pago) => ({ pago, loan })),
+  );
 
   return {
     curp: client.curp,
@@ -74,13 +82,49 @@ export function toClientePrestamosView(client: ClientePrestamosSource): ClienteP
         ? formatMxn(toNumber(loan.penalty.amount) - toNumber(loan.penalty.paidAmount))
         : null,
     })),
-    pagos: pagos.map((pago) => ({
+    pagos: pagos.map(({ pago, loan }) => ({
       id: pago.id,
       label: `${formatMxn(pago.amount)} · ${formatMxDate(toIsoDate(pago.paidAt))} · ${pago.status}`,
+      details: paymentDetails(pago, loan, loanById),
     })),
     liquidados: liquidados.map((loan) => ({
       id: loan.id,
       label: `${formatMxn(loan.principal)} · liquidado`,
     })),
   };
+}
+
+function loanRefLabel(loan: { loanNumber: number | null; principal: MoneyValue }) {
+  return loan.loanNumber ? formatLoanRef(loan.loanNumber) : formatMxn(loan.principal);
+}
+
+function paymentDetails(
+  pago: ClientePrestamosLoanSource["payments"][number],
+  loan: ClientePrestamosLoanSource,
+  loanById: Map<string, ClientePrestamosLoanSource>,
+) {
+  if (pago.status !== "CONCILIADO") {
+    return [`Asignado a ${loanRefLabel(loan)}: ${formatMxn(pago.amount)}`];
+  }
+
+  const appliedByLoan = new Map<string, { loan: ClientePrestamosLoanSource; amount: number; parts: string[] }>();
+  for (const allocation of pago.allocations) {
+    const loanId = allocation.installment?.loanId ?? allocation.penalty?.loanId ?? loan.id;
+    const target = loanById.get(loanId) ?? loan;
+    const current = appliedByLoan.get(loanId) ?? { loan: target, amount: 0, parts: [] };
+    const amount = toNumber(allocation.amount);
+    current.amount = toNumber(current.amount + amount);
+    if (allocation.penalty) current.parts.push(`Multa: ${formatMxn(amount)}`);
+    if (allocation.installment) current.parts.push(`Pago ${allocation.installment.number}: ${formatMxn(amount)}`);
+    appliedByLoan.set(loanId, current);
+  }
+
+  if (appliedByLoan.size === 0) {
+    return [`Aplicado a ${loanRefLabel(loan)}: ${formatMxn(pago.amount)}`];
+  }
+
+  return [...appliedByLoan.values()].flatMap((item) => [
+    `Aplicado a ${loanRefLabel(item.loan)}: ${formatMxn(item.amount)}`,
+    ...item.parts,
+  ]);
 }
