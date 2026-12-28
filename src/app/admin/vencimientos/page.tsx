@@ -5,6 +5,7 @@ import {
 } from "@/components/VencimientosBoard";
 import { formatMxDate, toIsoDate } from "@/lib/dates";
 import { refreshOverdueLoans } from "@/lib/loan-service";
+import { formatLoanRef } from "@/lib/loan-number";
 import { formatMxn } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
@@ -36,7 +37,7 @@ export default async function VencimientosPage() {
         id: installment.id,
         curp: loan.clientCurp,
         fullName: loan.client.fullName,
-        loanLabel: formatMxn(loan.principal),
+        loanLabel: `${formatLoanRef(loan.loanNumber)} · ${formatMxn(loan.principal)}`,
         paymentLabel: `${installment.number} · ${formatMxn(installment.amount)}`,
         dueDate,
         dueDateLabel: formatMxDate(dueDate),

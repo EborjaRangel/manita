@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { mexicoTodayIso, parseIsoDate, toIsoDate } from "@/lib/dates";
+import { formatLoanRef } from "@/lib/loan-number";
 import { toNumber } from "@/lib/money";
 import {
   OPEN_LOAN_STATUSES,
@@ -180,10 +181,14 @@ export async function disburseLoan(params: {
     startDate,
   });
 
-  await prisma.$transaction(async (tx) => {
+  const loanNumber = await prisma.$transaction(async (tx) => {
+    const [{ next }] = await tx.$queryRaw<Array<{ next: number }>>`
+      SELECT nextval('loan_number_seq')::int AS next
+    `;
     await tx.loan.update({
       where: { id: loan.id },
       data: {
+        loanNumber: next,
         status: "ACTIVO",
         approvedAt: new Date(),
         disbursedAt: parseIsoDate(startDate),
@@ -212,6 +217,7 @@ export async function disburseLoan(params: {
         sentAt: new Date(),
       },
     });
+    return next;
   });
 
   const disbursement = await prisma.disbursement.findUnique({ where: { loanId: loan.id } });
@@ -221,10 +227,11 @@ export async function disburseLoan(params: {
     action: "LOAN_DISBURSE",
     entity: "loan",
     entityId: loan.id,
-    detail: params.reference,
+    detail: `${formatLoanRef(loanNumber)} · ${params.reference}`,
   });
 
   return {
+    loanNumber,
     disbursementId: disbursement?.id ?? "",
     clientName: loan.client.nombre,
     clientPhone: loan.client.phone,

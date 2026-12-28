@@ -1,4 +1,5 @@
 import { loanBalance, refreshOverdueLoans } from "@/lib/loan-service";
+import { formatLoanRef } from "@/lib/loan-number";
 import { formatMxn, toNumber } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { AuthFileLink } from "@/components/AuthFileLink";
@@ -26,7 +27,7 @@ export default async function CarteraPage() {
       {loans.map((loan) => (
         <article key={loan.id} className="card">
           <p className="font-semibold">
-            {loan.client.fullName} · {loan.clientCurp}
+            {formatLoanRef(loan.loanNumber)} · {loan.client.fullName} · {loan.clientCurp}
           </p>
           <p className="text-sm">
             Capital {formatMxn(loan.principal)} · Interés {formatMxn(loan.interestAmount)} · Saldo {formatMxn(loanBalance(loan))}

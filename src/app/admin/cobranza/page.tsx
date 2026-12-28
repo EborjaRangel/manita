@@ -1,5 +1,6 @@
 import { formatMxDate, toIsoDate } from "@/lib/dates";
 import { loadCobranzaBoard, remainingInstallment, reminderForInstallment } from "@/lib/cobranza";
+import { formatLoanRef } from "@/lib/loan-number";
 import { formatMxn } from "@/lib/money";
 import { requireAdmin } from "@/lib/session";
 import { whatsappLink } from "@/lib/whatsapp";
@@ -55,7 +56,7 @@ export default async function CobranzaPage() {
         {board.dueTomorrow.map((item) => (
           <AvisoCobranza
             key={item.id}
-            name={item.loan.client.fullName}
+            name={`${item.loan.client.fullName} · ${formatLoanRef(item.loan.loanNumber)}`}
             phone={item.loan.client.phone}
             amount={formatMxn(remainingInstallment(item.amount, item.paidAmount))}
             detail={
@@ -73,7 +74,7 @@ export default async function CobranzaPage() {
         {board.dueToday.map((item) => (
           <AvisoCobranza
             key={item.id}
-            name={item.loan.client.fullName}
+            name={`${item.loan.client.fullName} · ${formatLoanRef(item.loan.loanNumber)}`}
             phone={item.loan.client.phone}
             amount={formatMxn(remainingInstallment(item.amount, item.paidAmount))}
             detail={`Vence ${formatMxDate(toIsoDate(item.dueDate))}`}
@@ -87,7 +88,7 @@ export default async function CobranzaPage() {
         {board.overdue.map((item) => (
           <AvisoCobranza
             key={item.id}
-            name={item.loan.client.fullName}
+            name={`${item.loan.client.fullName} · ${formatLoanRef(item.loan.loanNumber)}`}
             phone={item.loan.client.phone}
             amount={formatMxn(remainingInstallment(item.amount, item.paidAmount))}
             detail={`Venció el ${formatMxDate(toIsoDate(item.dueDate))}`}

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { ClabeForm } from "@/components/ClabeForm";
 import { formatMxDate, toIsoDate } from "@/lib/dates";
 import { loanBalance, refreshOverdueLoans } from "@/lib/loan-service";
+import { formatLoanRef } from "@/lib/loan-number";
 import { formatMxn, toNumber } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { AuthFileLink } from "@/components/AuthFileLink";
@@ -48,6 +49,7 @@ export default async function MisPrestamosPage() {
         {abiertos.map((loan) => (
           <article key={loan.id} className="card space-y-2">
             <p className="font-semibold">
+              {loan.status === "ACTIVO" && loan.loanNumber ? `${formatLoanRef(loan.loanNumber)} · ` : ""}
               {formatMxn(loan.principal)} · {loan.status}
             </p>
             <p className="text-sm">Saldo: {formatMxn(loanBalance(loan))}</p>

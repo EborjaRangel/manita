@@ -5,6 +5,7 @@ import {
   type PersonaCredito,
 } from "@/components/ConciliacionBoard";
 import { formatMxDate, toIsoDate } from "@/lib/dates";
+import { formatLoanRef } from "@/lib/loan-number";
 import { formatMxn } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
@@ -19,7 +20,7 @@ export default async function ConciliacionPage() {
     prisma.bankAccount.findMany({ where: { kind: "COBRO", active: true } }),
     prisma.payment.findMany({
       orderBy: { createdAt: "desc" },
-      include: { client: true, bankAccount: true },
+      include: { client: true, bankAccount: true, loan: true },
     }),
   ]);
 
@@ -32,14 +33,16 @@ export default async function ConciliacionPage() {
     return {
       id: loan.id,
       curp: loan.clientCurp,
-      label: `${loan.client.fullName} · ${formatMxn(loan.principal)}`,
+      label: `${formatLoanRef(loan.loanNumber)} · ${loan.client.fullName} · ${formatMxn(loan.principal)}`,
     };
   });
   const people = [...peopleMap.values()].sort((a, b) => a.fullName.localeCompare(b.fullName, "es"));
   const paymentItems: ConciliacionPayment[] = payments.map((payment) => ({
     id: payment.id,
     curp: payment.clientCurp,
-    fullName: payment.client.fullName,
+    fullName: payment.loan?.loanNumber
+      ? `${payment.client.fullName} · ${formatLoanRef(payment.loan.loanNumber)}`
+      : payment.client.fullName,
     amountLabel: formatMxn(payment.amount),
     paidAtLabel: formatMxDate(toIsoDate(payment.paidAt)),
     reference: payment.reference,
