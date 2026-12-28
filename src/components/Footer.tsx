@@ -9,7 +9,6 @@ export function Footer() {
           <Link href="/privacidad" className="text-verde-oscuro">
             Aviso de privacidad
           </Link>
-          <span>WhatsApp de cobranza amable</span>
         </div>
       </div>
     </footer>

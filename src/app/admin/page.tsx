@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { addDays, mexicoTodayIso, parseIsoDate } from "@/lib/dates";
 import { refreshOverdueLoans } from "@/lib/loan-service";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
@@ -6,17 +7,25 @@ import { requireAdmin } from "@/lib/session";
 export default async function AdminPage() {
   await requireAdmin();
   await refreshOverdueLoans();
-  const [pendientes, solicitudes, vencidos, pagos] = await Promise.all([
+  const today = mexicoTodayIso();
+  const tomorrow = addDays(today, 1);
+  const [pendientes, solicitudes, avisos, pagos] = await Promise.all([
     prisma.client.count({ where: { status: "PENDIENTE" } }),
     prisma.loan.count({ where: { status: "SOLICITADO" } }),
-    prisma.loan.count({ where: { status: "VENCIDO" } }),
+    prisma.installment.count({
+      where: {
+        status: { in: ["PENDIENTE", "PARCIAL", "VENCIDO"] },
+        loan: { status: { in: ["ACTIVO", "VENCIDO"] } },
+        OR: [{ dueDate: parseIsoDate(today) }, { dueDate: parseIsoDate(tomorrow) }, { status: "VENCIDO" }],
+      },
+    }),
     prisma.payment.count({ where: { status: "PENDIENTE" } }),
   ]);
 
   const cards = [
     { href: "/admin/registros", label: "Registros por aprobar", value: pendientes },
     { href: "/admin/prestamos", label: "Solicitudes", value: solicitudes },
-    { href: "/admin/cobranza", label: "Préstamos vencidos", value: vencidos },
+    { href: "/admin/cobranza", label: "Avisos de cobranza", value: avisos },
     { href: "/admin/conciliacion", label: "Pagos por conciliar", value: pagos },
   ];
 

@@ -1,4 +1,9 @@
-import { ConciliateButton, PaymentForm } from "@/components/AdminActions";
+import {
+  ConciliacionBoard,
+  type ConciliacionLoan,
+  type ConciliacionPayment,
+  type PersonaCredito,
+} from "@/components/ConciliacionBoard";
 import { formatMxDate, toIsoDate } from "@/lib/dates";
 import { formatMxn } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
@@ -18,30 +23,39 @@ export default async function ConciliacionPage() {
     }),
   ]);
 
+  const peopleMap = new Map<string, PersonaCredito>();
+  const loanItems: ConciliacionLoan[] = loans.map((loan) => {
+    peopleMap.set(loan.clientCurp, {
+      curp: loan.clientCurp,
+      fullName: loan.client.fullName,
+    });
+    return {
+      id: loan.id,
+      curp: loan.clientCurp,
+      label: `${loan.client.fullName} · ${formatMxn(loan.principal)}`,
+    };
+  });
+  const people = [...peopleMap.values()].sort((a, b) => a.fullName.localeCompare(b.fullName, "es"));
+  const paymentItems: ConciliacionPayment[] = payments.map((payment) => ({
+    id: payment.id,
+    curp: payment.clientCurp,
+    fullName: payment.client.fullName,
+    amountLabel: formatMxn(payment.amount),
+    paidAtLabel: formatMxDate(toIsoDate(payment.paidAt)),
+    reference: payment.reference,
+    accountAlias: payment.bankAccount.alias,
+    status: payment.status,
+  }));
+
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold text-black">Conciliación</h1>
-      <PaymentForm
-        loans={loans.map((loan) => ({
-          id: loan.id,
-          curp: loan.clientCurp,
-          label: `${loan.client.fullName} · ${formatMxn(loan.principal)}`,
-        }))}
+      <ConciliacionBoard
+        people={people}
+        loans={loanItems}
         accounts={accounts.map((item) => ({ id: item.id, alias: item.alias }))}
+        payments={paymentItems}
       />
-      {payments.map((payment) => (
-        <article key={payment.id} className="card flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-          <div>
-            <p className="font-semibold">
-              {payment.client.fullName} · {formatMxn(payment.amount)}
-            </p>
-            <p className="text-sm text-stone-600">
-              {formatMxDate(toIsoDate(payment.paidAt))} · {payment.reference} · {payment.bankAccount.alias} · {payment.status}
-            </p>
-          </div>
-          {payment.status === "PENDIENTE" ? <ConciliateButton paymentId={payment.id} /> : null}
-        </article>
-      ))}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   assessImageQuality,
   retakeReason,
 } from "@/lib/ine/imageQuality";
+import { INE_READ_FALLBACK_MESSAGE, NOT_INE_MESSAGE } from "@/lib/ine/messages";
 import { registroSchema } from "@/lib/validations";
 import { signIn } from "next-auth/react";
 
@@ -84,7 +85,16 @@ export function RegistroForm() {
         fields?: Partial<RegistroValues> & { birthDate?: string | null };
         error?: string;
       };
-      if (!response.ok) throw new Error(data.error ?? "No se pudo leer la INE");
+      if (!response.ok) {
+        if (data.error === NOT_INE_MESSAGE) {
+          setFile(null);
+          setPreview("");
+          if (fileRef.current) fileRef.current.value = "";
+          throw new Error(NOT_INE_MESSAGE);
+        }
+        setMessage(INE_READ_FALLBACK_MESSAGE);
+        return;
+      }
       const curp = data.fields?.curp ?? "";
       const current = formikRef.current?.values ?? values;
       setValues({
@@ -97,7 +107,11 @@ export function RegistroForm() {
         claveElector: data.fields?.claveElector ?? "",
         seccion: data.fields?.seccion ?? "",
       });
-      setMessage("Revisa los datos leídos de tu INE y completa tu teléfono y referido.");
+      setMessage(
+        data.fields?.curp
+          ? "Revisa los datos leídos de tu INE y completa tu teléfono y referido."
+          : INE_READ_FALLBACK_MESSAGE,
+      );
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "No se pudo leer la INE");
     } finally {
@@ -120,32 +134,38 @@ export function RegistroForm() {
         initialValues={values}
         validationSchema={registroSchema}
         onSubmit={async (formValues, helpers) => {
-          if (!file) {
-            setMessage("Primero sube la foto de tu INE.");
-            return;
-          }
-          const form = new FormData();
-          Object.entries(formValues).forEach(([key, value]) => form.set(key, value));
-          form.set("ine", file);
-          const response = await fetch("/api/registro", { method: "POST", body: form });
-          const data = (await response.json()) as { error?: string };
-          if (!response.ok) {
-            setMessage(data.error ?? "No se pudo guardar el registro");
+          try {
+            if (!file) {
+              setMessage("Primero sube la foto de tu INE.");
+              return;
+            }
+            setMessage("Enviando tu registro...");
+            const form = new FormData();
+            Object.entries(formValues).forEach(([key, value]) => form.set(key, value));
+            form.set("ine", file);
+            const response = await fetch("/api/registro", { method: "POST", body: form });
+            const data = (await response.json()) as { error?: string };
+            if (!response.ok) {
+              setMessage(data.error ?? "No se pudo guardar el registro");
+              return;
+            }
+            const signed = await signIn("credentials", {
+              username: formValues.username.trim().toLowerCase(),
+              password: formValues.password,
+              redirect: false,
+            });
+            if (!signed || signed.error) {
+              setMessage("Tu cuenta quedó creada. Entra con tu usuario y contraseña.");
+              router.push("/login");
+              return;
+            }
+            router.push("/mis-prestamos");
+            router.refresh();
+          } catch {
+            setMessage("No se pudo guardar el registro. Intenta de nuevo.");
+          } finally {
             helpers.setSubmitting(false);
-            return;
           }
-          const signed = await signIn("credentials", {
-            username: formValues.username.trim().toLowerCase(),
-            password: formValues.password,
-            redirect: false,
-          });
-          if (!signed || signed.error) {
-            setMessage("Tu cuenta quedó creada. Entra con tu usuario y contraseña.");
-            router.push("/login");
-            return;
-          }
-          router.push("/mis-prestamos");
-          router.refresh();
         }}
       >
         {({ isSubmitting }) => (
@@ -181,7 +201,17 @@ export function RegistroForm() {
               </div>
               {preview ? <img src={preview} alt="Vista previa de la INE" className="max-h-56 rounded-xl" /> : null}
               <IneReadingStatus active={busy} />
-              {message ? <p className="text-sm text-stone-700">{message}</p> : null}
+              {message ? (
+                <p
+                  className={`text-sm ${
+                    message === NOT_INE_MESSAGE || message.startsWith("No se pudo") || message.startsWith("Primero")
+                      ? "font-medium text-red-600"
+                      : "text-stone-700"
+                  }`}
+                >
+                  {message}
+                </p>
+              ) : null}
             </section>
 
             <div className="card grid gap-4 md:grid-cols-2">
@@ -196,9 +226,20 @@ export function RegistroForm() {
               <FormField name="referrerName" label="Nombre de quien te refirió" />
               <FormField name="referrerPhone" label="Teléfono de quien te refirió" maxLength={10} />
               <FormField name="clabe" label="CLABE para el depósito" maxLength={18} placeholder="18 dígitos" />
-              <div className="md:col-span-2">
+              <div className="md:col-span-2 space-y-2">
+                {message ? (
+                  <p
+                    className={`text-sm ${
+                      message === NOT_INE_MESSAGE || message.startsWith("No se pudo") || message.startsWith("Primero")
+                        ? "font-medium text-red-600"
+                        : "text-stone-700"
+                    }`}
+                  >
+                    {message}
+                  </p>
+                ) : null}
                 <button type="submit" className="btn" disabled={isSubmitting || busy}>
-                  Enviar registro
+                  {isSubmitting ? "Enviando registro..." : "Enviar registro"}
                 </button>
               </div>
             </div>

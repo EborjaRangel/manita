@@ -20,6 +20,7 @@ function createPrismaClient() {
     connectionString,
     max: process.env.NODE_ENV === "production" ? 5 : 10,
     ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
+    options: "-c timezone=UTC",
   });
   return new PrismaClient({ adapter: new PrismaPg(pool) });
 }

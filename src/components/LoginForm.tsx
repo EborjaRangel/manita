@@ -27,7 +27,8 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
             setError("Usuario o contraseña incorrectos.");
             return;
           }
-          window.location.href = "/";
+          const session = await fetch("/api/auth/session").then((response) => response.json());
+          window.location.href = session?.user?.role === "ADMIN" ? "/admin" : "/";
         }}
       >
         {({ isSubmitting }) => (

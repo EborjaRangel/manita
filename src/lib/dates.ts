@@ -59,6 +59,18 @@ export function formatMxDate(iso: string): string {
   return `${day}/${month}/${year}`;
 }
 
+export function formatMxDateTime(value: Date): string {
+  return new Intl.DateTimeFormat("es-MX", {
+    timeZone: MEXICO_TZ,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).format(value);
+}
+
 export function weekdayMx(iso: string): string {
   const label = new Intl.DateTimeFormat("es-MX", {
     weekday: "long",

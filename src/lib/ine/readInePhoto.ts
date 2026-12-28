@@ -12,6 +12,7 @@ import { readSeccionFromRegion } from "./readSeccion";
 import type { IneFields } from "./types";
 import { EMPTY_INE_FIELDS } from "./types";
 import { blockedSeccionFromCurp, isFourDigitSeccion } from "./validateSeccion";
+import { detectIneImage } from "./detectIneImage";
 import { hasVisionOcr, readIneWithVision } from "./visionIne";
 
 function scoreFields(fields: IneFields): number {
@@ -57,19 +58,34 @@ async function readByTemplate(aligned: Buffer): Promise<IneFields> {
 export async function readInePhoto(input: Buffer): Promise<{
   fields: IneFields;
   foundData: boolean;
+  isIne: boolean;
 }> {
-  if (hasVisionOcr()) {
-    const fields = await readIneWithVision(input);
-    console.log("ChatCoyo INE vision", {
-      curp: Boolean(fields.curp),
-      clave: Boolean(fields.claveElector),
-      names: [fields.apellidoPaterno, fields.apellidoMaterno, fields.nombre].filter(Boolean).length,
-      seccion: Boolean(fields.seccion),
-    });
+  const isIne = await detectIneImage(input);
+  if (!isIne) {
     return {
-      fields,
-      foundData: hasAnyIneData(fields) || scoreFields(fields) > 0,
+      fields: { ...EMPTY_INE_FIELDS },
+      foundData: false,
+      isIne: false,
     };
+  }
+
+  if (hasVisionOcr()) {
+    try {
+      const fields = await readIneWithVision(input);
+      console.log("ChatCoyo INE vision", {
+        curp: Boolean(fields.curp),
+        clave: Boolean(fields.claveElector),
+        names: [fields.apellidoPaterno, fields.apellidoMaterno, fields.nombre].filter(Boolean).length,
+        seccion: Boolean(fields.seccion),
+      });
+      return {
+        fields,
+        foundData: hasAnyIneData(fields) || scoreFields(fields) > 0,
+        isIne: true,
+      };
+    } catch (error) {
+      console.error("No se pudo leer la INE con visión, se usa OCR", error);
+    }
   }
 
   const prepared = await prepareIneInput(input);
@@ -81,5 +97,6 @@ export async function readInePhoto(input: Buffer): Promise<{
   return {
     fields,
     foundData: hasAnyIneData(fields) || scoreFields(fields) > 0,
+    isIne: true,
   };
 }

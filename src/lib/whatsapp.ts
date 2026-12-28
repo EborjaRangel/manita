@@ -26,3 +26,33 @@ export function depositReceiptMessage(params: {
 export function whatsappLink(phone: string, message: string): string {
   return `https://wa.me/52${digitsPhone(phone)}?text=${encodeURIComponent(message)}`;
 }
+
+export function whatsappApiConfigured(): boolean {
+  return Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
+}
+
+export async function sendWhatsAppText(phone: string, message: string) {
+  const token = process.env.WHATSAPP_TOKEN;
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  if (!token || !phoneNumberId) {
+    throw new Error("WhatsApp API no configurada");
+  }
+
+  const response = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      to: `52${digitsPhone(phone)}`,
+      type: "text",
+      text: { body: message },
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error("No se pudo enviar el WhatsApp");
+  }
+}

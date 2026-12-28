@@ -67,3 +67,121 @@ body.ine-reading * {
   accent-color: #00b140;
   cursor: pointer;
 }
+
+.manita-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.manita-logo-mark {
+  width: 2.35rem;
+  height: 2.35rem;
+  flex: none;
+  display: block;
+}
+
+.manita-word {
+  color: #067a32;
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.manita-word-a {
+  position: relative;
+  display: inline-block;
+  color: #067a32;
+}
+
+.manita-word-a-letter {
+  position: relative;
+  z-index: 1;
+  text-shadow:
+    0 0 0.2rem rgba(0, 177, 64, 0.7),
+    0 0 0.5rem rgba(6, 122, 50, 0.55);
+}
+
+.manita-sparkle-back {
+  position: absolute;
+  inset: -0.55rem -0.9rem -0.4rem -0.3rem;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.manita-sparkle-glow {
+  position: absolute;
+  top: 50%;
+  left: 64%;
+  width: 1.45rem;
+  height: 1.45rem;
+  margin: -0.72rem 0 0 -0.5rem;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(0, 177, 64, 0.55) 0%, rgba(6, 122, 50, 0.38) 42%, rgba(6, 122, 50, 0) 72%);
+  animation: manita-dawn-glow 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.manita-sparkle {
+  position: absolute;
+  top: 46%;
+  left: 70%;
+  width: 1.38rem;
+  height: 1.38rem;
+  margin: -0.78rem 0 0 -0.38rem;
+  fill: #067a32;
+  filter:
+    drop-shadow(0 0 1px #067a32)
+    drop-shadow(0 0 4px #00b140)
+    drop-shadow(0 0 9px rgba(6, 122, 50, 0.85));
+  transform-origin: center;
+  animation: manita-dawn-sparkle 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.manita-sparkle-small {
+  top: 70%;
+  left: 102%;
+  width: 0.68rem;
+  height: 0.68rem;
+  margin: 0;
+  animation-delay: 0.4s;
+}
+
+@keyframes manita-dawn-sparkle {
+  0%,
+  100% {
+    opacity: 0.88;
+    transform: scale(0.94) rotate(0deg);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.28) rotate(16deg);
+  }
+  70% {
+    opacity: 0.94;
+    transform: scale(1.04) rotate(0deg);
+  }
+}
+
+@keyframes manita-dawn-glow {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(0.9);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .manita-sparkle,
+  .manita-sparkle-glow {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}

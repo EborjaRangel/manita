@@ -17,7 +17,8 @@ Reglas:
 - curp: 18 caracteres. No lo confundas con la clave de elector.
 - claveElector: 18 caracteres de CLAVE DE ELECTOR. No es el CURP.
 - seccion: 4 dígitos junto a la etiqueta SECCIÓN.
-- Todo en mayúsculas. Si un dato no se ve, usa "".`;
+- Todo en mayúsculas. Si un dato no se ve, usa "".
+- Si la imagen no es el frente de una credencial INE de México, deja todos los campos vacíos.`;
 
 export function hasVisionOcr(): boolean {
   return Boolean(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY);
@@ -208,7 +209,7 @@ async function raceFastRead(
   ].map(async (spec) => {
     const controller = new AbortController();
     controllers.push(controller);
-    const timer = setTimeout(() => controller.abort(), 18_000);
+    const timer = setTimeout(() => controller.abort(), 10_000);
     const started = Date.now();
     try {
       const fields = await generateIne(spec.model, spec.thinkingLevel, image, apiKey, controller.signal);
@@ -318,11 +319,132 @@ async function readWithOpenAI(jpeg: Buffer, apiKey: string): Promise<IneFields> 
   return asFields(parseJsonObject(payload.choices?.[0]?.message?.content ?? "{}"));
 }
 
+const CLASSIFY_PROMPT = `¿Esta imagen es el frente de una credencial para votar INE de México?
+Responde únicamente un JSON válido, sin markdown:
+{"esIne":false}
+Usa {"esIne":true} solo si se ve el frente de una INE. Si es otra foto, un documento distinto, el reverso o no se reconoce como INE, usa {"esIne":false}.`;
+
+async function classifyWithGemini(jpeg: Buffer, apiKey: string, model: string): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8_000);
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      {
+        method: "POST",
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: CLASSIFY_PROMPT },
+                { inline_data: { mime_type: "image/jpeg", data: jpeg.toString("base64") } },
+              ],
+            },
+          ],
+          generationConfig: {
+            temperature: 0,
+            responseMimeType: "application/json",
+          },
+        }),
+      },
+    );
+    const payload = (await response.json()) as {
+      error?: { message?: string };
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    if (!response.ok) {
+      throw new Error(payload.error?.message ?? `Gemini ${response.status}`);
+    }
+    const text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+    const parsed = parseJsonObject(text) as { esIne?: unknown };
+    return parsed.esIne === true;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function classifyWithOpenAI(jpeg: Buffer, apiKey: string): Promise<boolean> {
+  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: "gpt-4o-mini",
+      temperature: 0,
+      response_format: { type: "json_object" },
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: CLASSIFY_PROMPT },
+            {
+              type: "image_url",
+              image_url: { url: `data:image/jpeg;base64,${jpeg.toString("base64")}` },
+            },
+          ],
+        },
+      ],
+    }),
+  });
+  const payload = (await response.json()) as {
+    error?: { message?: string };
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  if (!response.ok) {
+    throw new Error(payload.error?.message ?? `OpenAI ${response.status}`);
+  }
+  const parsed = parseJsonObject(payload.choices?.[0]?.message?.content ?? "{}") as { esIne?: unknown };
+  return parsed.esIne === true;
+}
+
+export async function classifyIneWithVision(input: Buffer): Promise<boolean> {
+  const jpeg = await toVisionJpeg(input);
+  const gemini = process.env.GEMINI_API_KEY;
+  const openai = process.env.OPENAI_API_KEY;
+  const errors: string[] = [];
+
+  if (gemini) {
+    for (const model of ["gemini-3.8-flash", "gemini-3.6-flash"]) {
+      try {
+        return await classifyWithGemini(jpeg, gemini, model);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : `Gemini ${model} no respondió`;
+        errors.push(message);
+        if (/aborted|high demand|429|503|unavailable/i.test(message)) break;
+      }
+    }
+  }
+
+  if (openai) {
+    try {
+      return await classifyWithOpenAI(jpeg, openai);
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : "OpenAI no respondió");
+    }
+  }
+
+  throw new Error(errors[0] ?? "Falta GEMINI_API_KEY o OPENAI_API_KEY");
+}
+
 export async function readIneWithVision(input: Buffer): Promise<IneFields> {
   const jpeg = await toVisionJpeg(input);
   const gemini = process.env.GEMINI_API_KEY;
-  if (gemini) return readWithGemini(jpeg, gemini);
   const openai = process.env.OPENAI_API_KEY;
+  if (gemini) {
+    try {
+      return await readWithGemini(jpeg, gemini);
+    } catch (error) {
+      if (!openai) throw error;
+      console.error("Gemini no leyó la INE, se intenta OpenAI", error);
+    }
+  }
   if (openai) return readWithOpenAI(jpeg, openai);
   throw new Error("Falta GEMINI_API_KEY o OPENAI_API_KEY");
 }

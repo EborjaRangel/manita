@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { useState } from "react";
+import { ManitaLogo } from "@/components/ManitaLogo";
 
 const publicLinks = [
   { href: "/", label: "Inicio" },
@@ -41,11 +42,8 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-emerald-100 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-verde text-sm font-bold text-white">
-            M
-          </span>
-          <span className="text-lg font-bold text-verde-oscuro">Manita</span>
+        <Link href="/" className="flex items-center" aria-label="Manita">
+          <ManitaLogo />
         </Link>
         <button
           type="button"

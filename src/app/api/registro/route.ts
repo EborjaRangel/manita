@@ -1,10 +1,14 @@
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import { birthDateFromCurp, isAdultBirthDate, parseIsoDate } from "@/lib/dates";
+import { detectIneImage } from "@/lib/ine/detectIneImage";
+import { NOT_INE_MESSAGE } from "@/lib/ine/messages";
 import { prisma } from "@/lib/prisma";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { registroSchema } from "@/lib/validations";
 import { writeAudit } from "@/lib/audit";
+
+export const maxDuration = 90;
 
 export async function POST(request: Request) {
   if (!rateLimit(`registro:${clientIp(request)}`, 6, 60_000)) {
@@ -39,15 +43,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Debes ser mayor de edad para registrarte." }, { status: 400 });
     }
 
-    const [existingCurp, existingUser] = await Promise.all([
+    const [existingCurp, existingUser, existingPhone] = await Promise.all([
       prisma.client.findUnique({ where: { curp: payload.curp } }),
       prisma.user.findUnique({ where: { username: payload.username } }),
+      prisma.client.findUnique({ where: { phone: payload.phone } }),
     ]);
     if (existingCurp) {
       return NextResponse.json({ error: "Ese CURP ya está registrado." }, { status: 409 });
     }
     if (existingUser) {
       return NextResponse.json({ error: "Ese usuario ya existe." }, { status: 409 });
+    }
+    if (existingPhone) {
+      return NextResponse.json({ error: "Ese teléfono ya está registrado." }, { status: 409 });
     }
 
     const file = form.get("ine");
@@ -56,6 +64,9 @@ export async function POST(request: Request) {
     }
 
     const bytes = Buffer.from(await file.arrayBuffer());
+    if (!(await detectIneImage(bytes))) {
+      return NextResponse.json({ error: NOT_INE_MESSAGE }, { status: 400 });
+    }
     const fullName = `${payload.nombre} ${payload.apellidoPaterno} ${payload.apellidoMaterno}`.replace(/\s+/g, " ").trim();
     const passwordHash = await bcrypt.hash(payload.password, 12);
 
@@ -110,7 +121,14 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "No se pudo guardar el registro.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    console.error("No se pudo guardar el registro", error);
+    const yupMessage =
+      error && typeof error === "object" && "name" in error && error.name === "ValidationError" && error instanceof Error
+        ? error.message
+        : null;
+    return NextResponse.json(
+      { error: yupMessage ?? "No se pudo guardar el registro." },
+      { status: 400 },
+    );
   }
 }

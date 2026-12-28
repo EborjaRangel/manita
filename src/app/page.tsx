@@ -35,26 +35,6 @@ export default async function HomePage() {
           </Link>
         </div>
       </section>
-      <section className="grid gap-4 md:grid-cols-3">
-        <article className="card">
-          <h2 className="font-semibold text-verde-oscuro">Tope de $2,000</h2>
-          <p className="mt-2 text-sm text-stone-600">
-            Puedes tener varios préstamos abiertos si la suma no pasa de $2,000 y no tienes pagos vencidos.
-          </p>
-        </article>
-        <article className="card">
-          <h2 className="font-semibold text-verde-oscuro">8% mensual</h2>
-          <p className="mt-2 text-sm text-stone-600">
-            Un mes cuesta 8% y dos meses 16%. Todos los días cuentan, también sábado y domingo.
-          </p>
-        </article>
-        <article className="card">
-          <h2 className="font-semibold text-verde-oscuro">Cobranza amable</h2>
-          <p className="mt-2 text-sm text-stone-600">
-            Te avisamos por WhatsApp cuando se acerca tu pago, con un mensaje claro y respetuoso.
-          </p>
-        </article>
-      </section>
     </div>
   );
 }

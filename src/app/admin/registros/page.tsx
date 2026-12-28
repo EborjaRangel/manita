@@ -1,41 +1,57 @@
-import { ApproveButtons } from "@/components/AdminActions";
-import { formatMxDate, toIsoDate } from "@/lib/dates";
+import { RegistrosBoard, type RegistroItem } from "@/components/RegistrosBoard";
+import { formatMxDate, formatMxDateTime, toIsoDate } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
 
-export default async function RegistrosPage() {
+const ESTADOS = ["PENDIENTE", "APROBADO", "RECHAZADO"] as const;
+type EstadoRegistro = (typeof ESTADOS)[number];
+
+function isEstadoRegistro(value: string | undefined): value is EstadoRegistro {
+  return ESTADOS.includes(value as EstadoRegistro);
+}
+
+export default async function RegistrosPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ estado?: string }>;
+}) {
   await requireAdmin();
+  const params = await searchParams;
+  const estado = isEstadoRegistro(params.estado) ? params.estado : "PENDIENTE";
   const clients = await prisma.client.findMany({
     orderBy: { createdAt: "desc" },
-    include: { referral: true, ineDocuments: true },
+    include: {
+      referral: true,
+      ineDocuments: {
+        select: { id: true },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+      },
+    },
   });
+
+  const items: RegistroItem[] = clients.map((client) => ({
+    curp: client.curp,
+    fullName: client.fullName,
+    status: client.status,
+    birthDate: formatMxDate(toIsoDate(client.birthDate)),
+    createdAt: formatMxDateTime(client.createdAt),
+    phone: client.phone,
+    clabe: client.clabe,
+    referral: client.referral
+      ? {
+          referrerName: client.referral.referrerName,
+          referrerPhone: client.referral.referrerPhone,
+          verified: Boolean(client.referral.verifiedAt),
+        }
+      : null,
+    ineId: client.ineDocuments[0]?.id ?? null,
+  }));
 
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold text-black">Registros</h1>
-      {clients.map((client) => (
-        <article key={client.curp} className="card space-y-2">
-          <p className="font-semibold">
-            {client.fullName} · {client.status}
-          </p>
-          <p className="text-sm text-stone-600">
-            CURP {client.curp} · {formatMxDate(toIsoDate(client.birthDate))} · {client.phone}
-            {client.clabe ? ` · CLABE ${client.clabe}` : " · Sin CLABE"}
-          </p>
-          {client.referral ? (
-            <p className="text-sm">
-              Referido: {client.referral.referrerName} · {client.referral.referrerPhone}
-              {client.referral.verifiedAt ? " · verificado" : " · por verificar"}
-            </p>
-          ) : null}
-          {client.ineDocuments[0] ? (
-            <a className="text-sm text-verde-oscuro underline" href={`/api/ine/${client.ineDocuments[0].id}`}>
-              Ver INE
-            </a>
-          ) : null}
-          {client.status === "PENDIENTE" ? <ApproveButtons curp={client.curp} /> : null}
-        </article>
-      ))}
+      <RegistrosBoard clients={items} initialEstado={estado} />
     </div>
   );
 }
