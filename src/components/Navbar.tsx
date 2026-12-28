@@ -59,7 +59,7 @@ export function Navbar() {
             <Link
               key={link.href}
               href={link.href}
-              className={`text-sm font-medium ${pathname === link.href ? "text-verde-oscuro" : "text-stone-600"}`}
+              className={`text-sm font-medium ${pathname === link.href ? "text-black" : "text-stone-700"}`}
             >
               {link.label}
             </Link>
@@ -74,7 +74,7 @@ export function Navbar() {
       {open ? (
         <nav className="flex flex-col gap-2 border-t border-emerald-100 px-4 py-3 md:hidden">
           {links.map((link) => (
-            <Link key={link.href} href={link.href} className="py-1 text-sm" onClick={() => setOpen(false)}>
+            <Link key={link.href} href={link.href} className="py-1 text-sm text-black" onClick={() => setOpen(false)}>
               {link.label}
             </Link>
           ))}

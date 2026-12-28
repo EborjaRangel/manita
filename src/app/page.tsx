@@ -8,7 +8,7 @@ export default async function HomePage() {
     <div className="space-y-8">
       <section className="card bg-gradient-to-br from-white to-emerald-50">
         <p className="text-sm font-semibold uppercase tracking-wide text-verde">Échame una manita</p>
-        <h1 className="mt-2 text-3xl font-bold text-verde-oscuro md:text-4xl">
+        <h1 className="mt-2 text-3xl font-bold text-black md:text-4xl">
           Préstamos claros, entre conocidos
         </h1>
         <p className="mt-3 max-w-2xl text-stone-600">

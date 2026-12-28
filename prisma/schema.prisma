@@ -117,6 +117,7 @@ model Client {
   claveElector    String       @map("clave_elector")
   seccion         String
   phone           String       @unique
+  clabe           String?      @db.Char(18)
   status          ClientStatus @default(PENDIENTE)
   knownDirectly   Boolean      @default(false) @map("known_directly")
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -236,9 +237,12 @@ model Disbursement {
   id            String   @id @default(uuid()) @db.Uuid
   loanId        String   @unique @map("loan_id") @db.Uuid
   bankAccountId String   @map("bank_account_id") @db.Uuid
-  amount        Decimal  @db.Decimal(12, 2)
-  reference     String
-  sentAt        DateTime @map("sent_at") @db.Timestamptz(6)
+  amount          Decimal  @db.Decimal(12, 2)
+  reference       String
+  clientClabe     String?  @map("client_clabe") @db.Char(18)
+  receiptMimeType String?  @map("receipt_mime_type")
+  receiptBytes    Bytes?   @map("receipt_bytes")
+  sentAt          DateTime @map("sent_at") @db.Timestamptz(6)
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   loan        Loan        @relation(fields: [loanId], references: [id], onDelete: Cascade)

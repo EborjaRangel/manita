@@ -22,7 +22,7 @@ export default async function AdminPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-verde-oscuro">Panel de Manita</h1>
+      <h1 className="text-2xl font-bold text-black">Panel de Manita</h1>
       <div className="grid gap-4 md:grid-cols-2">
         {cards.map((card) => (
           <Link key={card.href} href={card.href} className="card">

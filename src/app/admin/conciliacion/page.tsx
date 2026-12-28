@@ -20,7 +20,7 @@ export default async function ConciliacionPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-verde-oscuro">Conciliación</h1>
+      <h1 className="text-2xl font-bold text-black">Conciliación</h1>
       <PaymentForm
         loans={loans.map((loan) => ({
           id: loan.id,

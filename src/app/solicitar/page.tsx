@@ -19,6 +19,19 @@ export default async function SolicitarPage() {
       </section>
     );
   }
+  if (!client.clabe) {
+    return (
+      <section className="card">
+        <h1 className="text-2xl font-bold text-verde-oscuro">Falta tu CLABE</h1>
+        <p className="mt-2 text-stone-600">
+          Captura la CLABE donde se depositará el préstamo. El comprobante te llegará por WhatsApp.
+        </p>
+        <a className="btn mt-4 inline-flex" href="/mis-prestamos">
+          Capturar CLABE
+        </a>
+      </section>
+    );
+  }
   const openPrincipal = await openPrincipalFor(client.curp);
   return <LoanRequestForm openPrincipal={openPrincipal} />;
 }

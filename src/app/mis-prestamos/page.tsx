@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { ClabeForm } from "@/components/ClabeForm";
 import { formatMxDate, toIsoDate } from "@/lib/dates";
 import { loanBalance, refreshOverdueLoans } from "@/lib/loan-service";
 import { formatMxn, toNumber } from "@/lib/money";
@@ -15,7 +16,12 @@ export default async function MisPrestamosPage() {
     include: {
       loans: {
         orderBy: { requestedAt: "desc" },
-        include: { installments: { orderBy: { number: "asc" } }, penalty: true, payments: true },
+        include: {
+          installments: { orderBy: { number: "asc" } },
+          penalty: true,
+          payments: true,
+          disbursement: true,
+        },
       },
     },
   });
@@ -31,8 +37,10 @@ export default async function MisPrestamosPage() {
         <h1 className="text-2xl font-bold text-verde-oscuro">Hola, {client.nombre}</h1>
         <p className="mt-1 text-sm text-stone-600">
           CURP {client.curp} · Estado: {client.status}
+          {client.clabe ? ` · CLABE ${client.clabe}` : ""}
         </p>
       </section>
+      <ClabeForm currentClabe={client.clabe} />
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Préstamos y saldos</h2>
         {abiertos.length === 0 ? <p className="text-sm text-stone-600">No tienes préstamos abiertos.</p> : null}
@@ -49,6 +57,11 @@ export default async function MisPrestamosPage() {
                 </li>
               ))}
             </ul>
+            {loan.disbursement?.receiptMimeType ? (
+              <a className="text-sm text-verde-oscuro underline" href={`/api/comprobante/${loan.disbursement.id}`}>
+                Ver comprobante del depósito
+              </a>
+            ) : null}
             {loan.penalty ? (
               <p className="text-sm text-red-700">
                 Multa: {formatMxn(toNumber(loan.penalty.amount) - toNumber(loan.penalty.paidAmount))}

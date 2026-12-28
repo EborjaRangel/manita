@@ -30,6 +30,7 @@ type RegistroValues = {
   phone: string;
   referrerName: string;
   referrerPhone: string;
+  clabe: string;
 };
 
 const emptyValues: RegistroValues = {
@@ -46,6 +47,7 @@ const emptyValues: RegistroValues = {
   phone: "",
   referrerName: "",
   referrerPhone: "",
+  clabe: "",
 };
 
 export function RegistroForm() {
@@ -108,7 +110,7 @@ export function RegistroForm() {
       <section className="card space-y-3">
         <h1 className="text-2xl font-bold text-verde-oscuro">Registro</h1>
         <p className="text-sm text-stone-600">
-          Empieza con tu usuario y contraseña. Después sube tu INE y los datos de quien te refirió.
+          Empieza con tu usuario y contraseña. Después sube tu INE, la CLABE donde se depositará el préstamo y los datos de quien te refirió. El comprobante del depósito te llegará por WhatsApp.
         </p>
       </section>
 
@@ -193,6 +195,7 @@ export function RegistroForm() {
               <FormField name="phone" label="Tu teléfono" maxLength={10} />
               <FormField name="referrerName" label="Nombre de quien te refirió" />
               <FormField name="referrerPhone" label="Teléfono de quien te refirió" maxLength={10} />
+              <FormField name="clabe" label="CLABE para el depósito" maxLength={18} placeholder="18 dígitos" />
               <div className="md:col-span-2">
                 <button type="submit" className="btn" disabled={isSubmitting || busy}>
                   Enviar registro

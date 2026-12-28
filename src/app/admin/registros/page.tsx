@@ -12,7 +12,7 @@ export default async function RegistrosPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-verde-oscuro">Registros</h1>
+      <h1 className="text-2xl font-bold text-black">Registros</h1>
       {clients.map((client) => (
         <article key={client.curp} className="card space-y-2">
           <p className="font-semibold">
@@ -20,6 +20,7 @@ export default async function RegistrosPage() {
           </p>
           <p className="text-sm text-stone-600">
             CURP {client.curp} · {formatMxDate(toIsoDate(client.birthDate))} · {client.phone}
+            {client.clabe ? ` · CLABE ${client.clabe}` : " · Sin CLABE"}
           </p>
           {client.referral ? (
             <p className="text-sm">

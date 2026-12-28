@@ -6,6 +6,17 @@ export const PHONE_REGEX = /^\d{10}$/;
 export const NAME_REGEX = /^[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ\s.'-]*$/i;
 export const CLABE_REGEX = /^\d{18}$/;
 
+export function isValidClabe(clabe: string): boolean {
+  if (!CLABE_REGEX.test(clabe)) return false;
+  const weights = [3, 7, 1];
+  const sum = clabe
+    .slice(0, 17)
+    .split("")
+    .reduce((total, digit, index) => total + ((Number(digit) * weights[index % 3]) % 10), 0);
+  const check = (10 - (sum % 10)) % 10;
+  return check === Number(clabe[17]);
+}
+
 export const USERNAME_REGEX = /^[a-zA-Z0-9._]{4,30}$/;
 
 export const loginSchema = Yup.object({
@@ -55,6 +66,21 @@ export const registroSchema = Yup.object({
     .trim()
     .required("El teléfono de quien te refirió es obligatorio")
     .matches(PHONE_REGEX, "Usa 10 dígitos"),
+  clabe: Yup.string()
+    .trim()
+    .required("La CLABE es obligatoria")
+    .transform((value: string) => value.replace(/\D/g, ""))
+    .matches(CLABE_REGEX, "La CLABE debe tener 18 dígitos")
+    .test("clabe", "La CLABE no es válida", (value) => Boolean(value && isValidClabe(value))),
+});
+
+export const clientClabeSchema = Yup.object({
+  clabe: Yup.string()
+    .trim()
+    .required("La CLABE es obligatoria")
+    .transform((value: string) => value.replace(/\D/g, ""))
+    .matches(CLABE_REGEX, "La CLABE debe tener 18 dígitos")
+    .test("clabe", "La CLABE no es válida", (value) => Boolean(value && isValidClabe(value))),
 });
 
 export const loanRequestSchema = Yup.object({

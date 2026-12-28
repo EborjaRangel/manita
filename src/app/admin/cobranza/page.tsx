@@ -28,7 +28,7 @@ export default async function CobranzaPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-verde-oscuro">Cobranza de hoy</h1>
+      <h1 className="text-2xl font-bold text-black">Cobranza de hoy</h1>
       <section className="space-y-3">
         <h2 className="font-semibold">Vencen hoy, {formatMxDate(today)}</h2>
         {dueToday.length === 0 ? <p className="text-sm text-stone-600">Hoy no hay vencimientos.</p> : null}

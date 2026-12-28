@@ -27,6 +27,7 @@ export async function POST(request: Request) {
       phone: String(form.get("phone") ?? ""),
       referrerName: String(form.get("referrerName") ?? ""),
       referrerPhone: String(form.get("referrerPhone") ?? ""),
+      clabe: String(form.get("clabe") ?? "").replace(/\D/g, ""),
     };
     await registroSchema.validate(payload);
 
@@ -70,6 +71,7 @@ export async function POST(request: Request) {
           claveElector: payload.claveElector,
           seccion: payload.seccion,
           phone: payload.phone,
+          clabe: payload.clabe,
           status: "PENDIENTE",
         },
       });

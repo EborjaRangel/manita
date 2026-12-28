@@ -7,7 +7,7 @@ export default async function CuentasPage() {
   const accounts = await prisma.bankAccount.findMany({ orderBy: { createdAt: "desc" } });
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-verde-oscuro">Cuentas bancarias</h1>
+      <h1 className="text-2xl font-bold text-black">Cuentas bancarias</h1>
       <BankAccountForm />
       {accounts.map((account) => (
         <article key={account.id} className="card">

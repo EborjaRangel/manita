@@ -12,7 +12,7 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
 
   return (
     <section className="card space-y-4">
-      <h1 className="text-2xl font-bold text-verde-oscuro">Entrar</h1>
+      <h1 className="text-2xl font-bold text-black">Entrar</h1>
       <Formik
         initialValues={{ username: "", password: "" }}
         validationSchema={loginSchema}

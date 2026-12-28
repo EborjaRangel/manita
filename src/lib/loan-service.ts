@@ -74,6 +74,9 @@ export async function requestLoan(params: {
   if (!client || client.status !== "APROBADO") {
     throw new Error("Tu registro debe estar aprobado para pedir un préstamo.");
   }
+  if (!client.clabe) {
+    throw new Error("Captura la CLABE donde se depositará el préstamo.");
+  }
 
   const overdue = await hasOverdueInstallment(params.curp);
   const openPrincipal = await openPrincipalFor(params.curp);
@@ -144,10 +147,24 @@ export async function disburseLoan(params: {
   bankAccountId: string;
   reference: string;
   userId: string;
+  receiptMimeType: string;
+  receiptBytes: Uint8Array;
 }) {
-  const loan = await prisma.loan.findUnique({ where: { id: params.loanId } });
+  const loan = await prisma.loan.findUnique({
+    where: { id: params.loanId },
+    include: { client: true },
+  });
   if (!loan || (loan.status !== "SOLICITADO" && loan.status !== "APROBADO")) {
     throw new Error("Este préstamo no se puede dispersar.");
+  }
+  if (!loan.client.clabe) {
+    throw new Error("El cliente no tiene CLABE registrada.");
+  }
+  if (!params.reference.trim()) {
+    throw new Error("Escribe la referencia del depósito.");
+  }
+  if (!params.receiptBytes.length) {
+    throw new Error("Sube el comprobante del depósito.");
   }
   const account = await prisma.bankAccount.findFirst({
     where: { id: params.bankAccountId, kind: "DISPERSION", active: true },
@@ -188,11 +205,16 @@ export async function disburseLoan(params: {
         loanId: loan.id,
         bankAccountId: account.id,
         amount: loan.principal,
-        reference: params.reference,
+        reference: params.reference.trim(),
+        clientClabe: loan.client.clabe,
+        receiptMimeType: params.receiptMimeType,
+        receiptBytes: params.receiptBytes.slice(),
         sentAt: new Date(),
       },
     });
   });
+
+  const disbursement = await prisma.disbursement.findUnique({ where: { loanId: loan.id } });
 
   await writeAudit({
     userId: params.userId,
@@ -201,6 +223,15 @@ export async function disburseLoan(params: {
     entityId: loan.id,
     detail: params.reference,
   });
+
+  return {
+    disbursementId: disbursement?.id ?? "",
+    clientName: loan.client.nombre,
+    clientPhone: loan.client.phone,
+    clientClabe: loan.client.clabe,
+    amount: loan.principal,
+    reference: params.reference.trim(),
+  };
 }
 
 export async function conciliatePayment(params: {

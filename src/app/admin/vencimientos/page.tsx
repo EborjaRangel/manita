@@ -15,7 +15,7 @@ export default async function VencimientosPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-verde-oscuro">Vencimientos</h1>
+      <h1 className="text-2xl font-bold text-black">Vencimientos</h1>
       <div className="overflow-x-auto card">
         <table className="min-w-full text-left text-sm">
           <thead>
