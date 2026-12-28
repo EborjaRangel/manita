@@ -1,10 +1,10 @@
 import { addDays } from "@/lib/dates";
-import { roundMoney } from "@/lib/money";
+import { roundMoney, roundUpToFifty } from "@/lib/money";
 
 export const MIN_LOAN = 500;
 export const MAX_LOAN = 2000;
 export const MAX_OPEN_PRINCIPAL = 2000;
-export const MONTHLY_RATE = 0.05;
+export const MONTHLY_RATE = 0.08;
 export const PENALTY_RATE = 0.1;
 export const MAX_TERM_MONTHS = 2;
 export const MAX_TERM_DAYS = 60;
@@ -83,10 +83,12 @@ export function quoteLoan(input: QuoteInput): LoanQuote {
 
   const installmentDays = defaultInstallmentDays(termDays, installmentCount);
 
-  const interestAmount = roundMoney(principal * MONTHLY_RATE * (termDays / DAYS_PER_MONTH));
-  const totalDue = roundMoney(principal + interestAmount);
+  const baseInterest = roundMoney(principal * MONTHLY_RATE * (termDays / DAYS_PER_MONTH));
+  const baseTotal = roundMoney(principal + baseInterest);
   const dueDate = addDays(input.startDate, termDays);
-  const installments = buildInstallments(input.startDate, installmentDays, totalDue);
+  const installments = buildInstallments(input.startDate, installmentDays, baseTotal);
+  const totalDue = roundMoney(installments.reduce((sum, item) => sum + item.amount, 0));
+  const interestAmount = roundMoney(totalDue - principal);
 
   return {
     principal,
@@ -118,11 +120,12 @@ export function buildInstallments(
     }
     const periodDays = day - previous;
     previous = day;
-    const amount =
+    const rawAmount =
       index === installmentDays.length - 1
         ? roundMoney(totalDue - allocated)
         : roundMoney((totalDue * periodDays) / termDays);
-    allocated = roundMoney(allocated + amount);
+    allocated = roundMoney(allocated + rawAmount);
+    const amount = roundUpToFifty(rawAmount);
     installments.push({
       number: index + 1,
       dueDate: addDays(startDate, day),

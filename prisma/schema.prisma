@@ -187,7 +187,7 @@ model Loan {
   termDays          Int        @default(30) @map("term_days")
   installmentCount  Int        @map("installment_count")
   installmentDays   Int[]      @default([]) @map("installment_days")
-  monthlyRate       Decimal    @default(0.05) @map("monthly_rate") @db.Decimal(5, 4)
+  monthlyRate       Decimal    @default(0.08) @map("monthly_rate") @db.Decimal(5, 4)
   interestAmount    Decimal    @map("interest_amount") @db.Decimal(12, 2)
   totalDue          Decimal    @map("total_due") @db.Decimal(12, 2)
   status            LoanStatus @default(SOLICITADO)

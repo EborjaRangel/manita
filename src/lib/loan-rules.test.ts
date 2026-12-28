@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { roundUpToFifty } from "./money";
 import { canRequestLoan, defaultInstallmentDays, penaltyAmount, quoteLoan } from "./loan-rules";
 
 describe("loan rules", () => {
-  it("charges 5% per month of the term", () => {
+  it("charges 8% per month of the term", () => {
     const oneMonth = quoteLoan({
       principal: 2000,
       termDays: 30,
@@ -24,11 +25,14 @@ describe("loan rules", () => {
       startDate: "2026-01-15",
     });
 
-    assert.equal(oneMonth.interestAmount, 100);
-    assert.equal(oneMonth.totalDue, 2100);
-    assert.equal(twoMonths.interestAmount, 200);
-    assert.equal(twoMonths.totalDue, 2200);
-    assert.equal(halfMonth.interestAmount, 50);
+    assert.equal(oneMonth.installments[0]?.amount, 2200);
+    assert.equal(oneMonth.interestAmount, 200);
+    assert.equal(oneMonth.totalDue, 2200);
+    assert.equal(twoMonths.installments.every((item) => item.amount === 600), true);
+    assert.equal(twoMonths.interestAmount, 400);
+    assert.equal(twoMonths.totalDue, 2400);
+    assert.equal(halfMonth.interestAmount, 100);
+    assert.equal(halfMonth.totalDue, 2100);
     assert.equal(twoMonths.installments.length, 4);
     assert.equal(twoMonths.dueDate, "2026-03-16");
     assert.equal(twoMonths.installments.at(-1)?.dueDate, "2026-03-16");
@@ -44,19 +48,30 @@ describe("loan rules", () => {
       startDate: "2026-12-27",
     });
 
-    assert.equal(quote.interestAmount, 37.5);
-    assert.equal(quote.totalDue, 537.5);
     assert.deepEqual(quote.installmentDays, [23, 45]);
     assert.equal(quote.installments[0]?.dueDate, "2027-01-19");
     assert.equal(quote.installments[1]?.dueDate, "2027-02-10");
-    assert.equal(quote.installments[0]?.amount, 274.72);
-    assert.equal(quote.installments[1]?.amount, 262.78);
+    assert.equal(quote.installments[0]?.amount, 300);
+    assert.equal(quote.installments[1]?.amount, 300);
+    assert.equal(quote.totalDue, 600);
+    assert.equal(quote.interestAmount, 100);
   });
 
   it("blocks a new loan when principal would exceed 2000 or a payment is overdue", () => {
     assert.equal(canRequestLoan({ principal: 500, openPrincipal: 1500, hasOverdueInstallment: false }).ok, true);
     assert.equal(canRequestLoan({ principal: 500, openPrincipal: 1600, hasOverdueInstallment: false }).ok, false);
     assert.equal(canRequestLoan({ principal: 500, openPrincipal: 0, hasOverdueInstallment: true }).ok, false);
+  });
+
+  it("rounds each payment up to the next 50", () => {
+    assert.equal(roundUpToFifty(409), 450);
+    assert.equal(roundUpToFifty(432), 450);
+    assert.equal(roundUpToFifty(451), 500);
+    assert.equal(roundUpToFifty(251), 300);
+    assert.equal(roundUpToFifty(301), 350);
+    assert.equal(roundUpToFifty(364), 400);
+    assert.equal(roundUpToFifty(450), 450);
+    assert.equal(roundUpToFifty(500), 500);
   });
 
   it("applies a 10% penalty on principal", () => {

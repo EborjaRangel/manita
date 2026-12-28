@@ -12,7 +12,7 @@ export default async function HomePage() {
           Préstamos claros, entre conocidos
         </h1>
         <p className="mt-3 max-w-2xl text-stone-600">
-          Manita presta de $500 a $2,000, con tasa de 5% mensual, plazo máximo de 2 meses y trato
+          Manita presta de $500 a $2,000, con tasa de 8% mensual, plazo máximo de 2 meses y trato
           cercano. Solo entran personas referidas o conocidas.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
@@ -43,9 +43,9 @@ export default async function HomePage() {
           </p>
         </article>
         <article className="card">
-          <h2 className="font-semibold text-verde-oscuro">5% mensual</h2>
+          <h2 className="font-semibold text-verde-oscuro">8% mensual</h2>
           <p className="mt-2 text-sm text-stone-600">
-            Un mes cuesta 5% y dos meses 10%. Todos los días cuentan, también sábado y domingo.
+            Un mes cuesta 8% y dos meses 16%. Todos los días cuentan, también sábado y domingo.
           </p>
         </article>
         <article className="card">

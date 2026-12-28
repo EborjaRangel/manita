@@ -182,6 +182,7 @@ export function LoanRequestForm({ openPrincipal }: { openPrincipal: number }) {
                   </p>
                   <p>Interés: {formatMxn(quote.interestAmount)}</p>
                   <p className="font-semibold">Total a pagar: {formatMxn(quote.totalDue)}</p>
+                  <p className="text-stone-600">Cada pago se redondea al siguiente múltiplo de $50.</p>
                 </div>
               </div>
             ) : null}

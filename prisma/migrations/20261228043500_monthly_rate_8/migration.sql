@@ -1,0 +1,1 @@
+ALTER TABLE "loans" ALTER COLUMN "monthly_rate" SET DEFAULT 0.08;
