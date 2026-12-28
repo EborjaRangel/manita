@@ -62,3 +62,8 @@ body.ine-reading * {
     background-position: -100% 0;
   }
 }
+
+.loan-day-slider {
+  accent-color: #00b140;
+  cursor: pointer;
+}

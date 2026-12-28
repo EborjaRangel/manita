@@ -5,6 +5,7 @@ import {
   OPEN_LOAN_STATUSES,
   canRequestLoan,
   penaltyAmount,
+  defaultInstallmentDays,
   quoteLoan,
 } from "@/lib/loan-rules";
 import { writeAudit } from "@/lib/audit";
@@ -64,8 +65,9 @@ export async function hasOverdueInstallment(curp: string) {
 export async function requestLoan(params: {
   curp: string;
   principal: number;
-  termMonths: number;
   installmentCount: number;
+  termDays: number;
+  installmentDays: number[];
   userId: string;
 }) {
   const client = await prisma.client.findUnique({ where: { curp: params.curp } });
@@ -84,7 +86,7 @@ export async function requestLoan(params: {
 
   const quote = quoteLoan({
     principal: params.principal,
-    termMonths: params.termMonths,
+    termDays: params.termDays,
     installmentCount: params.installmentCount,
     startDate: mexicoTodayIso(),
   });
@@ -115,7 +117,9 @@ export async function requestLoan(params: {
         clientCurp: params.curp,
         principal: quote.principal,
         termMonths: quote.termMonths,
+        termDays: quote.termDays,
         installmentCount: quote.installmentCount,
+        installmentDays: quote.installmentDays,
         monthlyRate: quote.monthlyRate,
         interestAmount: quote.interestAmount,
         totalDue: quote.totalDue,
@@ -153,8 +157,9 @@ export async function disburseLoan(params: {
   const startDate = mexicoTodayIso();
   const quote = quoteLoan({
     principal: toNumber(loan.principal),
-    termMonths: loan.termMonths,
+    termDays: loan.termDays || loan.termMonths * 30,
     installmentCount: loan.installmentCount,
+    installmentDays: defaultInstallmentDays(loan.termDays || loan.termMonths * 30, loan.installmentCount),
     startDate,
   });
 

@@ -58,3 +58,11 @@ export function formatMxDate(iso: string): string {
   const [year, month, day] = iso.split("-");
   return `${day}/${month}/${year}`;
 }
+
+export function weekdayMx(iso: string): string {
+  const label = new Intl.DateTimeFormat("es-MX", {
+    weekday: "long",
+    timeZone: "UTC",
+  }).format(parseIsoDate(iso));
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}

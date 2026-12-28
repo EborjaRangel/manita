@@ -62,8 +62,22 @@ export const loanRequestSchema = Yup.object({
     .required("El monto es obligatorio")
     .min(500, "El mínimo es $500")
     .max(2000, "El máximo es $2,000"),
-  termMonths: Yup.number().required().oneOf([1, 2], "El plazo es de 1 o 2 meses"),
   installmentCount: Yup.number().required().min(1).max(4),
+  termDays: Yup.number()
+    .required("Elige la fecha de pago")
+    .integer()
+    .min(1, "El plazo mínimo es 1 día")
+    .max(60, "El plazo máximo es de 60 días naturales")
+    .test("pagos", "El plazo debe tener al menos un día por cada pago.", (termDays, context) => {
+      return Number(termDays) >= Number(context.parent.installmentCount);
+    }),
+  installmentDays: Yup.array()
+    .of(Yup.number().integer().min(1).max(60).required())
+    .required("Elige la fecha de cada pago")
+    .test("fechas", "Cada pago debe caer en un día posterior, entre 1 y 60.", (days, context) => {
+      if (!days || days.length !== context.parent.installmentCount) return false;
+      return days.every((day, index) => index === 0 || day > (days[index - 1] ?? 0));
+    }),
 });
 
 export const bankAccountSchema = Yup.object({

@@ -19,8 +19,9 @@ export async function POST(request: Request) {
     const result = await requestLoan({
       curp: session.user.clientCurp,
       principal: Number(values.principal),
-      termMonths: Number(values.termMonths),
       installmentCount: Number(values.installmentCount),
+      termDays: Number(values.termDays),
+      installmentDays: (values.installmentDays ?? []).map((day) => Number(day)),
       userId: session.user.id,
     });
     return NextResponse.json({ id: result.loan.id });

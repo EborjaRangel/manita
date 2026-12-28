@@ -1,4 +1,4 @@
-import { addCalendarMonths, addDays, compareIso } from "@/lib/dates";
+import { addDays } from "@/lib/dates";
 import { roundMoney } from "@/lib/money";
 
 export const MIN_LOAN = 500;
@@ -7,14 +7,18 @@ export const MAX_OPEN_PRINCIPAL = 2000;
 export const MONTHLY_RATE = 0.05;
 export const PENALTY_RATE = 0.1;
 export const MAX_TERM_MONTHS = 2;
+export const MAX_TERM_DAYS = 60;
+export const DAYS_PER_MONTH = 30;
 export const MAX_INSTALLMENTS = 4;
 
 export const OPEN_LOAN_STATUSES = ["SOLICITADO", "APROBADO", "ACTIVO", "VENCIDO"] as const;
 
 export type QuoteInput = {
   principal: number;
-  termMonths: number;
+  termMonths?: number;
+  termDays?: number;
   installmentCount: number;
+  installmentDays?: number[];
   startDate: string;
 };
 
@@ -27,7 +31,9 @@ export type QuoteInstallment = {
 export type LoanQuote = {
   principal: number;
   termMonths: number;
+  termDays: number;
   installmentCount: number;
+  installmentDays: number[];
   monthlyRate: number;
   interestAmount: number;
   totalDue: number;
@@ -35,30 +41,59 @@ export type LoanQuote = {
   installments: QuoteInstallment[];
 };
 
+export function termMonthsFromDays(termDays: number): number {
+  return termDays <= DAYS_PER_MONTH ? 1 : 2;
+}
+
+export function defaultInstallmentDays(termDays: number, count: number): number[] {
+  const term = Math.min(MAX_TERM_DAYS, Math.max(count, Math.round(termDays)));
+  const days: number[] = [];
+
+  for (let index = 1; index <= count; index += 1) {
+    const raw = Math.round((term * index) / count);
+    const min = (days[index - 2] ?? 0) + 1;
+    const max = term - (count - index);
+    days.push(Math.min(max, Math.max(min, raw)));
+  }
+
+  days[count - 1] = term;
+  return days;
+}
+
 export function quoteLoan(input: QuoteInput): LoanQuote {
   const principal = roundMoney(input.principal);
-  const termMonths = input.termMonths;
+  const requestedDays = input.installmentDays?.length ? Math.max(...input.installmentDays) : undefined;
+  const termDays =
+    input.termDays ?? requestedDays ?? (input.termMonths ? input.termMonths * DAYS_PER_MONTH : DAYS_PER_MONTH);
+  const termMonths = termMonthsFromDays(termDays);
   const installmentCount = input.installmentCount;
 
   if (principal < MIN_LOAN || principal > MAX_LOAN) {
     throw new Error("El préstamo debe estar entre $500 y $2,000.");
   }
-  if (termMonths < 1 || termMonths > MAX_TERM_MONTHS) {
-    throw new Error("El plazo máximo es de 2 meses.");
+  if (termDays < 1 || termDays > MAX_TERM_DAYS) {
+    throw new Error("El plazo máximo es de 60 días naturales.");
   }
   if (installmentCount < 1 || installmentCount > MAX_INSTALLMENTS) {
     throw new Error("Puedes pagar en 1 a 4 pagos.");
   }
+  if (termDays < installmentCount) {
+    throw new Error("El plazo debe tener al menos un día por cada pago.");
+  }
 
-  const interestAmount = roundMoney(principal * MONTHLY_RATE * termMonths);
+  const installmentDays = defaultInstallmentDays(termDays, installmentCount);
+
+  const interestAmount = roundMoney(principal * MONTHLY_RATE * (termDays / DAYS_PER_MONTH));
   const totalDue = roundMoney(principal + interestAmount);
-  const dueDate = addCalendarMonths(input.startDate, termMonths);
-  const installments = buildInstallments(input.startDate, dueDate, installmentCount, totalDue);
+  const dueDate = addDays(input.startDate, termDays);
+  const installments = buildInstallments(input.startDate, installmentDays, totalDue);
 
   return {
     principal,
     termMonths,
+    termDays,
     installmentCount,
+    installmentDays,
     monthlyRate: MONTHLY_RATE,
     interestAmount,
     totalDue,
@@ -69,29 +104,31 @@ export function quoteLoan(input: QuoteInput): LoanQuote {
 
 export function buildInstallments(
   startDate: string,
-  dueDate: string,
-  count: number,
+  installmentDays: number[],
   totalDue: number,
 ): QuoteInstallment[] {
-  const start = Date.parse(`${startDate}T00:00:00.000Z`);
-  const end = Date.parse(`${dueDate}T00:00:00.000Z`);
-  const spanDays = Math.max(1, Math.round((end - start) / 86_400_000));
-  const base = roundMoney(totalDue / count);
+  const termDays = installmentDays.at(-1) ?? 0;
   const installments: QuoteInstallment[] = [];
   let allocated = 0;
+  let previous = 0;
 
-  for (let index = 1; index <= count; index += 1) {
-    const due =
-      index === count
-        ? dueDate
-        : addDays(startDate, Math.round((spanDays * index) / count));
-    const amount = index === count ? roundMoney(totalDue - allocated) : base;
-    allocated = roundMoney(allocated + amount);
-    if (compareIso(due, dueDate) > 0) {
-      throw new Error("Ningún pago puede pasar de 2 meses.");
+  installmentDays.forEach((day, index) => {
+    if (!Number.isInteger(day) || day < 1 || day > MAX_TERM_DAYS || day <= previous) {
+      throw new Error("Cada pago debe caer en un día posterior, entre 1 y 60.");
     }
-    installments.push({ number: index, dueDate: due, amount });
-  }
+    const periodDays = day - previous;
+    previous = day;
+    const amount =
+      index === installmentDays.length - 1
+        ? roundMoney(totalDue - allocated)
+        : roundMoney((totalDue * periodDays) / termDays);
+    allocated = roundMoney(allocated + amount);
+    installments.push({
+      number: index + 1,
+      dueDate: addDays(startDate, day),
+      amount,
+    });
+  });
 
   return installments;
 }

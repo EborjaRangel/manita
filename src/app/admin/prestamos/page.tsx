@@ -21,7 +21,7 @@ export default async function PrestamosAdminPage() {
       {loans.map((loan) => (
         <article key={loan.id} className="card">
           <p className="font-semibold">
-            {loan.client.fullName} · {formatMxn(loan.principal)} · {loan.termMonths} mes(es) · {loan.installmentCount} pago(s)
+            {loan.client.fullName} · {formatMxn(loan.principal)} · {loan.termDays} día(s) · {loan.installmentCount} pago(s)
           </p>
           <p className="text-sm text-stone-600">CURP {loan.clientCurp}</p>
           <DisburseForm loanId={loan.id} accounts={accounts.map((item) => ({ id: item.id, alias: item.alias }))} />
