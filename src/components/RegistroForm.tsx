@@ -60,6 +60,7 @@ export function RegistroForm() {
   const [cameraOpen, setCameraOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [ineProof, setIneProof] = useState("");
   const [values, setValues] = useState<RegistroValues>(emptyValues);
 
   async function readFile(next: File) {
@@ -76,6 +77,7 @@ export function RegistroForm() {
     }
     setFile(next);
     setPreview(URL.createObjectURL(next));
+    setIneProof("");
     setBusy(true);
     try {
       const form = new FormData();
@@ -85,6 +87,7 @@ export function RegistroForm() {
       let data: {
         fields?: Partial<RegistroValues> & { birthDate?: string | null };
         error?: string;
+        ineProof?: string;
       } = {};
       try {
         data = JSON.parse(raw) as typeof data;
@@ -96,6 +99,7 @@ export function RegistroForm() {
           setFile(null);
           setPreview("");
           if (fileRef.current) fileRef.current.value = "";
+          setIneProof("");
           throw new Error(NOT_INE_MESSAGE);
         }
         setMessage(INE_READ_FALLBACK_MESSAGE);
@@ -113,6 +117,7 @@ export function RegistroForm() {
         claveElector: data.fields?.claveElector ?? "",
         seccion: data.fields?.seccion ?? "",
       });
+      setIneProof(data.ineProof ?? "");
       setMessage(
         data.fields?.curp
           ? "Revisa los datos leídos de tu INE y completa tu teléfono y referido."
@@ -149,7 +154,15 @@ export function RegistroForm() {
             const form = new FormData();
             Object.entries(formValues).forEach(([key, value]) => form.set(key, value));
             form.set("ine", file);
-            const response = await fetch("/api/registro", { method: "POST", body: form });
+            if (ineProof) form.set("ineProof", ineProof);
+            const controller = new AbortController();
+            const timer = window.setTimeout(() => controller.abort(), 25_000);
+            let response: Response;
+            try {
+              response = await fetch("/api/registro", { method: "POST", body: form, signal: controller.signal });
+            } finally {
+              window.clearTimeout(timer);
+            }
             const raw = await response.text();
             let data: { error?: string } = {};
             try {
@@ -173,8 +186,13 @@ export function RegistroForm() {
             }
             router.push("/mis-prestamos");
             router.refresh();
-          } catch {
-            setMessage("No se pudo guardar el registro. Intenta de nuevo.");
+          } catch (error) {
+            const timedOut = error instanceof DOMException && error.name === "AbortError";
+            setMessage(
+              timedOut
+                ? "El registro tardó demasiado. Intenta de nuevo. Si ya se guardó, entra con tu usuario."
+                : "No se pudo guardar el registro. Intenta de nuevo.",
+            );
           } finally {
             helpers.setSubmitting(false);
           }

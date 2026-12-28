@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { birthDateFromCurp } from "@/lib/dates";
+import { issueIneProof } from "@/lib/ine/ineProof";
 import { NOT_INE_MESSAGE } from "@/lib/ine/messages";
 import { readInePhoto } from "@/lib/ine/readInePhoto";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       fields: { ...result.fields, birthDate },
       foundData: result.foundData,
+      ineProof: issueIneProof(buffer),
     });
   } catch (error) {
     console.error("No se pudo leer la INE", error);

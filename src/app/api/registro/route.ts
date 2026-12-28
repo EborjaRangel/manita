@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import { birthDateFromCurp, isAdultBirthDate, parseIsoDate } from "@/lib/dates";
 import { detectIneImage } from "@/lib/ine/detectIneImage";
+import { verifyIneProof } from "@/lib/ine/ineProof";
 import { NOT_INE_MESSAGE } from "@/lib/ine/messages";
 import { prisma } from "@/lib/prisma";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
@@ -64,8 +65,23 @@ export async function POST(request: Request) {
     }
 
     const bytes = Buffer.from(await file.arrayBuffer());
-    if (!(await detectIneImage(bytes))) {
-      return NextResponse.json({ error: NOT_INE_MESSAGE }, { status: 400 });
+    const proof = String(form.get("ineProof") ?? "");
+    const alreadyRead = verifyIneProof(bytes, proof);
+    if (!alreadyRead) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const checked = await Promise.race([
+          detectIneImage(bytes),
+          new Promise<boolean>((_, reject) => {
+            timer = setTimeout(() => reject(new Error("INE_CHECK_TIMEOUT")), 20_000);
+          }),
+        ]);
+        if (!checked) {
+          return NextResponse.json({ error: NOT_INE_MESSAGE }, { status: 400 });
+        }
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
     }
     const fullName = `${payload.nombre} ${payload.apellidoPaterno} ${payload.apellidoMaterno}`.replace(/\s+/g, " ").trim();
     const passwordHash = await bcrypt.hash(payload.password, 12);
@@ -122,6 +138,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("No se pudo guardar el registro", error);
+    if (error instanceof Error && error.message === "INE_CHECK_TIMEOUT") {
+      return NextResponse.json(
+        { error: "No se pudo revisar la foto de la INE. Súbela de nuevo." },
+        { status: 400 },
+      );
+    }
     const yupMessage =
       error && typeof error === "object" && "name" in error && error.name === "ValidationError" && error instanceof Error
         ? error.message
