@@ -35,9 +35,30 @@ body {
 }
 
 .btn-secondary {
-  @apply inline-flex items-center justify-center rounded-xl border border-verde px-4 py-2.5 text-sm font-semibold text-verde-oscuro transition hover:bg-emerald-50;
+  @apply inline-flex items-center justify-center rounded-xl border border-verde px-4 py-2.5 text-sm font-semibold text-verde-oscuro transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60;
 }
 
 .input {
   @apply h-11 w-full rounded-xl border border-stone-300 bg-white px-3 text-sm outline-none focus:border-verde focus:ring-2 focus:ring-verde/20;
+}
+
+body.ine-reading,
+body.ine-reading * {
+  cursor: progress !important;
+}
+
+.ine-progress-bar {
+  transition: width 280ms ease;
+  background-image: linear-gradient(90deg, #00b140, #8edd65, #00b140);
+  background-size: 200% 100%;
+  animation: ine-progress-move 1.1s linear infinite;
+}
+
+@keyframes ine-progress-move {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
 }

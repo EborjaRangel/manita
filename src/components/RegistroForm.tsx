@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { CameraGuide } from "@/components/CameraGuide";
 import { FormField } from "@/components/FormField";
+import { IneReadingStatus } from "@/components/IneReadingStatus";
 import { birthDateFromCurp } from "@/lib/dates";
 import {
   GLARE_MESSAGE,
@@ -159,10 +160,10 @@ export function RegistroForm() {
                 Toma una foto nítida del frente de tu INE. Manita lee nombre, CURP y fecha de nacimiento.
               </p>
               <div className="flex flex-wrap gap-3">
-                <button type="button" className="btn" onClick={() => setCameraOpen(true)}>
+                <button type="button" className="btn" onClick={() => setCameraOpen(true)} disabled={busy}>
                   Tomar foto
                 </button>
-                <button type="button" className="btn-secondary" onClick={() => fileRef.current?.click()}>
+                <button type="button" className="btn-secondary" onClick={() => fileRef.current?.click()} disabled={busy}>
                   Subir imagen
                 </button>
                 <input
@@ -177,7 +178,7 @@ export function RegistroForm() {
                 />
               </div>
               {preview ? <img src={preview} alt="Vista previa de la INE" className="max-h-56 rounded-xl" /> : null}
-              {busy ? <p className="text-sm text-verde-oscuro">Leyendo tu INE...</p> : null}
+              <IneReadingStatus active={busy} />
               {message ? <p className="text-sm text-stone-700">{message}</p> : null}
             </section>
 
