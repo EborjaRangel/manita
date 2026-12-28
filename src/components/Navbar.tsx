@@ -33,6 +33,7 @@ export function Navbar() {
           { href: "/admin/conciliacion", label: "Conciliación" },
           { href: "/admin/cuentas", label: "Cuentas" },
           { href: "/admin/cartera", label: "Cartera" },
+          { href: "/admin/historico", label: "Histórico" },
         ]
       : role === "CLIENT"
         ? [
