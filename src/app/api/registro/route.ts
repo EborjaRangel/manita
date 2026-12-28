@@ -1,5 +1,5 @@
+import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
 import { birthDateFromCurp, isAdultBirthDate, parseIsoDate } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
@@ -7,10 +7,6 @@ import { registroSchema } from "@/lib/validations";
 import { writeAudit } from "@/lib/audit";
 
 export async function POST(request: Request) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Inicia sesión para registrarte." }, { status: 401 });
-  }
   if (!rateLimit(`registro:${clientIp(request)}`, 6, 60_000)) {
     return NextResponse.json({ error: "Demasiados intentos. Espera un momento." }, { status: 429 });
   }
@@ -18,6 +14,9 @@ export async function POST(request: Request) {
   try {
     const form = await request.formData();
     const payload = {
+      username: String(form.get("username") ?? "").trim().toLowerCase(),
+      password: String(form.get("password") ?? ""),
+      confirmPassword: String(form.get("confirmPassword") ?? ""),
       nombre: String(form.get("nombre") ?? ""),
       apellidoPaterno: String(form.get("apellidoPaterno") ?? ""),
       apellidoMaterno: String(form.get("apellidoMaterno") ?? ""),
@@ -39,9 +38,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Debes ser mayor de edad para registrarte." }, { status: 400 });
     }
 
-    const existing = await prisma.client.findUnique({ where: { curp: payload.curp } });
-    if (existing) {
+    const [existingCurp, existingUser] = await Promise.all([
+      prisma.client.findUnique({ where: { curp: payload.curp } }),
+      prisma.user.findUnique({ where: { username: payload.username } }),
+    ]);
+    if (existingCurp) {
       return NextResponse.json({ error: "Ese CURP ya está registrado." }, { status: 409 });
+    }
+    if (existingUser) {
+      return NextResponse.json({ error: "Ese usuario ya existe." }, { status: 409 });
     }
 
     const file = form.get("ine");
@@ -51,8 +56,9 @@ export async function POST(request: Request) {
 
     const bytes = Buffer.from(await file.arrayBuffer());
     const fullName = `${payload.nombre} ${payload.apellidoPaterno} ${payload.apellidoMaterno}`.replace(/\s+/g, " ").trim();
+    const passwordHash = await bcrypt.hash(payload.password, 12);
 
-    await prisma.$transaction(async (tx) => {
+    const user = await prisma.$transaction(async (tx) => {
       await tx.client.create({
         data: {
           curp: payload.curp,
@@ -81,14 +87,20 @@ export async function POST(request: Request) {
           bytes,
         },
       });
-      await tx.user.update({
-        where: { id: session.user.id },
-        data: { clientCurp: payload.curp, name: fullName },
+      return tx.user.create({
+        data: {
+          username: payload.username,
+          email: `${payload.username}@usuarios.manita`,
+          name: fullName,
+          passwordHash,
+          role: "CLIENT",
+          clientCurp: payload.curp,
+        },
       });
     });
 
     await writeAudit({
-      userId: session.user.id,
+      userId: user.id,
       action: "CLIENT_REGISTER",
       entity: "client",
       entityId: payload.curp,

@@ -1,6 +1,6 @@
 "use client";
 
-import { Form, Formik } from "formik";
+import { Form, Formik, type FormikProps } from "formik";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { CameraGuide } from "@/components/CameraGuide";
@@ -13,8 +13,12 @@ import {
   retakeReason,
 } from "@/lib/ine/imageQuality";
 import { registroSchema } from "@/lib/validations";
+import { signIn } from "next-auth/react";
 
 type RegistroValues = {
+  username: string;
+  password: string;
+  confirmPassword: string;
   nombre: string;
   apellidoPaterno: string;
   apellidoMaterno: string;
@@ -28,6 +32,9 @@ type RegistroValues = {
 };
 
 const emptyValues: RegistroValues = {
+  username: "",
+  password: "",
+  confirmPassword: "",
   nombre: "",
   apellidoPaterno: "",
   apellidoMaterno: "",
@@ -43,6 +50,7 @@ const emptyValues: RegistroValues = {
 export function RegistroForm() {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
+  const formikRef = useRef<FormikProps<RegistroValues>>(null);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -75,7 +83,8 @@ export function RegistroForm() {
       };
       if (!response.ok) throw new Error(data.error ?? "No se pudo leer la INE");
       const curp = data.fields?.curp ?? "";
-      setValues((current) => ({
+      const current = formikRef.current?.values ?? values;
+      setValues({
         ...current,
         nombre: data.fields?.nombre ?? "",
         apellidoPaterno: data.fields?.apellidoPaterno ?? "",
@@ -84,7 +93,7 @@ export function RegistroForm() {
         birthDate: data.fields?.birthDate ?? birthDateFromCurp(curp) ?? "",
         claveElector: data.fields?.claveElector ?? "",
         seccion: data.fields?.seccion ?? "",
-      }));
+      });
       setMessage("Revisa los datos leídos de tu INE y completa tu teléfono y referido.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "No se pudo leer la INE");
@@ -96,34 +105,14 @@ export function RegistroForm() {
   return (
     <div className="space-y-4">
       <section className="card space-y-3">
-        <h1 className="text-2xl font-bold text-verde-oscuro">Registro con INE</h1>
+        <h1 className="text-2xl font-bold text-verde-oscuro">Registro</h1>
         <p className="text-sm text-stone-600">
-          Toma una foto nítida del frente de tu INE. Manita lee nombre, CURP y fecha de nacimiento.
+          Empieza con tu usuario y contraseña. Después sube tu INE y los datos de quien te refirió.
         </p>
-        <div className="flex flex-wrap gap-3">
-          <button type="button" className="btn" onClick={() => setCameraOpen(true)}>
-            Tomar foto
-          </button>
-          <button type="button" className="btn-secondary" onClick={() => fileRef.current?.click()}>
-            Subir imagen
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(event) => {
-              const next = event.target.files?.[0];
-              if (next) void readFile(next);
-            }}
-          />
-        </div>
-        {preview ? <img src={preview} alt="Vista previa de la INE" className="max-h-56 rounded-xl" /> : null}
-        {busy ? <p className="text-sm text-verde-oscuro">Leyendo tu INE...</p> : null}
-        {message ? <p className="text-sm text-stone-700">{message}</p> : null}
       </section>
 
       <Formik
+        innerRef={formikRef}
         enableReinitialize
         initialValues={values}
         validationSchema={registroSchema}
@@ -142,26 +131,72 @@ export function RegistroForm() {
             helpers.setSubmitting(false);
             return;
           }
+          const signed = await signIn("credentials", {
+            username: formValues.username.trim().toLowerCase(),
+            password: formValues.password,
+            redirect: false,
+          });
+          if (!signed || signed.error) {
+            setMessage("Tu cuenta quedó creada. Entra con tu usuario y contraseña.");
+            router.push("/login");
+            return;
+          }
           router.push("/mis-prestamos");
           router.refresh();
         }}
       >
         {({ isSubmitting }) => (
-          <Form className="card grid gap-4 md:grid-cols-2">
-            <FormField name="nombre" label="Nombre" uppercase />
-            <FormField name="apellidoPaterno" label="Apellido paterno" uppercase />
-            <FormField name="apellidoMaterno" label="Apellido materno" uppercase />
-            <FormField name="curp" label="CURP" uppercase maxLength={18} />
-            <FormField name="birthDate" label="Fecha de nacimiento" type="date" />
-            <FormField name="claveElector" label="Clave de elector" uppercase maxLength={18} />
-            <FormField name="seccion" label="Sección" maxLength={4} />
-            <FormField name="phone" label="Tu teléfono" maxLength={10} />
-            <FormField name="referrerName" label="Nombre de quien te refirió" />
-            <FormField name="referrerPhone" label="Teléfono de quien te refirió" maxLength={10} />
-            <div className="md:col-span-2">
-              <button type="submit" className="btn" disabled={isSubmitting || busy}>
-                Enviar registro
-              </button>
+          <Form className="space-y-4">
+            <div className="card grid gap-4 md:grid-cols-2">
+              <FormField name="username" label="Usuario" />
+              <FormField name="password" label="Contraseña" type="password" />
+              <FormField name="confirmPassword" label="Confirmar contraseña" type="password" />
+            </div>
+
+            <section className="card space-y-3">
+              <h2 className="text-xl font-bold text-verde-oscuro">Registro con INE</h2>
+              <p className="text-sm text-stone-600">
+                Toma una foto nítida del frente de tu INE. Manita lee nombre, CURP y fecha de nacimiento.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <button type="button" className="btn" onClick={() => setCameraOpen(true)}>
+                  Tomar foto
+                </button>
+                <button type="button" className="btn-secondary" onClick={() => fileRef.current?.click()}>
+                  Subir imagen
+                </button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(event) => {
+                    const next = event.target.files?.[0];
+                    if (next) void readFile(next);
+                  }}
+                />
+              </div>
+              {preview ? <img src={preview} alt="Vista previa de la INE" className="max-h-56 rounded-xl" /> : null}
+              {busy ? <p className="text-sm text-verde-oscuro">Leyendo tu INE...</p> : null}
+              {message ? <p className="text-sm text-stone-700">{message}</p> : null}
+            </section>
+
+            <div className="card grid gap-4 md:grid-cols-2">
+              <FormField name="nombre" label="Nombre" uppercase />
+              <FormField name="apellidoPaterno" label="Apellido paterno" uppercase />
+              <FormField name="apellidoMaterno" label="Apellido materno" uppercase />
+              <FormField name="curp" label="CURP" uppercase maxLength={18} />
+              <FormField name="birthDate" label="Fecha de nacimiento" type="date" />
+              <FormField name="claveElector" label="Clave de elector" uppercase maxLength={18} />
+              <FormField name="seccion" label="Sección" maxLength={4} />
+              <FormField name="phone" label="Tu teléfono" maxLength={10} />
+              <FormField name="referrerName" label="Nombre de quien te refirió" />
+              <FormField name="referrerPhone" label="Teléfono de quien te refirió" maxLength={10} />
+              <div className="md:col-span-2">
+                <button type="submit" className="btn" disabled={isSubmitting || busy}>
+                  Enviar registro
+                </button>
+              </div>
             </div>
           </Form>
         )}

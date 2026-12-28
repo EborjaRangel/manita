@@ -6,7 +6,26 @@ export const PHONE_REGEX = /^\d{10}$/;
 export const NAME_REGEX = /^[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ\s.'-]*$/i;
 export const CLABE_REGEX = /^\d{18}$/;
 
+export const USERNAME_REGEX = /^[a-zA-Z0-9._]{4,30}$/;
+
+export const loginSchema = Yup.object({
+  username: Yup.string().trim().required("El usuario es obligatorio"),
+  password: Yup.string().required("La contraseña es obligatoria"),
+});
+
+export const passwordSchema = Yup.string()
+  .required("La contraseña es obligatoria")
+  .min(8, "La contraseña debe tener al menos 8 caracteres");
+
 export const registroSchema = Yup.object({
+  username: Yup.string()
+    .trim()
+    .required("El usuario es obligatorio")
+    .matches(USERNAME_REGEX, "Usa de 4 a 30 letras, números, punto o guion bajo"),
+  password: passwordSchema,
+  confirmPassword: Yup.string()
+    .required("Confirma la contraseña")
+    .oneOf([Yup.ref("password")], "Las contraseñas no coinciden"),
   nombre: Yup.string().trim().required("El nombre es obligatorio").matches(NAME_REGEX, "Usa solo letras"),
   apellidoPaterno: Yup.string()
     .trim()
@@ -53,6 +72,14 @@ export const bankAccountSchema = Yup.object({
   bankName: Yup.string().trim().required("El banco es obligatorio"),
   holder: Yup.string().trim().required("El titular es obligatorio"),
   clabe: Yup.string().trim().required("La CLABE es obligatoria").matches(CLABE_REGEX, "La CLABE debe tener 18 dígitos"),
+});
+
+export const resetSchema = Yup.object({
+  username: Yup.string().trim().required("El usuario es obligatorio"),
+  password: passwordSchema,
+  confirmPassword: Yup.string()
+    .required("Confirma la contraseña")
+    .oneOf([Yup.ref("password")], "Las contraseñas no coinciden"),
 });
 
 export const paymentSchema = Yup.object({

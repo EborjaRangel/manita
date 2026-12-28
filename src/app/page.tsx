@@ -21,9 +21,14 @@ export default async function HomePage() {
               Continuar
             </Link>
           ) : (
-            <Link href="/login" className="btn">
-              Entrar con Google
-            </Link>
+            <>
+              <Link href="/registro" className="btn">
+                Registrarse
+              </Link>
+              <Link href="/login" className="btn-secondary">
+                Entrar
+              </Link>
+            </>
           )}
           <Link href="/privacidad" className="btn-secondary">
             Cómo cuidamos tus datos

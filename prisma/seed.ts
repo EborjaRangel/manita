@@ -1,3 +1,4 @@
+import bcrypt from "bcryptjs";
 import { config } from "dotenv";
 
 config({ path: ".env.local" });
@@ -16,10 +17,19 @@ const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
 
 async function main() {
   const adminEmail = (process.env.ADMIN_EMAIL ?? "admin@manita.local").toLowerCase();
+  const adminUsername = (process.env.ADMIN_USERNAME ?? "admin").toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD ?? "Manita2026";
+  const passwordHash = await bcrypt.hash(adminPassword, 12);
   await prisma.user.upsert({
     where: { email: adminEmail },
-    update: { role: "ADMIN", name: "Administrador Manita" },
-    create: { email: adminEmail, name: "Administrador Manita", role: "ADMIN" },
+    update: { role: "ADMIN", name: "Administrador Manita", username: adminUsername, passwordHash },
+    create: {
+      email: adminEmail,
+      username: adminUsername,
+      passwordHash,
+      name: "Administrador Manita",
+      role: "ADMIN",
+    },
   });
 
   const existing = await prisma.bankAccount.count();

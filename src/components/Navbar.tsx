@@ -7,6 +7,7 @@ import { useState } from "react";
 
 const publicLinks = [
   { href: "/", label: "Inicio" },
+  { href: "/registro", label: "Registrarse" },
   { href: "/login", label: "Entrar" },
 ];
 

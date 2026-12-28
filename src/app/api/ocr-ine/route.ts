@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
 import { birthDateFromCurp } from "@/lib/dates";
 import { readInePhoto } from "@/lib/ine/readInePhoto";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
@@ -10,10 +9,6 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const ACCEPTED_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "image/heic", "image/heif"]);
 
 export async function POST(request: Request) {
-  const session = await auth();
-  if (!session?.user) {
-    return NextResponse.json({ error: "Inicia sesión para leer tu INE." }, { status: 401 });
-  }
   if (!rateLimit(`ocr:${clientIp(request)}`, 8, 60_000)) {
     return NextResponse.json({ error: "Espera un momento antes de intentar otra lectura." }, { status: 429 });
   }

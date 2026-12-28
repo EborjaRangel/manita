@@ -46,15 +46,19 @@ enum PaymentStatus {
 }
 
 model User {
-  id            String    @id @default(uuid()) @db.Uuid
-  name          String?
-  email         String    @unique
-  emailVerified DateTime? @map("email_verified") @db.Timestamptz(6)
-  image         String?
-  role          UserRole  @default(CLIENT)
-  clientCurp    String?   @unique @map("client_curp") @db.Char(18)
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                  String    @id @default(uuid()) @db.Uuid
+  name                String?
+  username            String?   @unique
+  email               String    @unique
+  passwordHash        String?   @map("password_hash")
+  emailVerified       DateTime? @map("email_verified") @db.Timestamptz(6)
+  image               String?
+  role                UserRole  @default(CLIENT)
+  clientCurp          String?   @unique @map("client_curp") @db.Char(18)
+  resetTokenHash      String?   @map("reset_token_hash")
+  resetTokenExpiresAt DateTime? @map("reset_token_expires_at") @db.Timestamptz(6)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   client   Client?   @relation(fields: [clientCurp], references: [curp])
   accounts Account[]

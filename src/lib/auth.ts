@@ -1,10 +1,10 @@
+import bcrypt from "bcryptjs";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import { prisma } from "@/lib/prisma";
 
 const googleEnabled = Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET);
-const devLogin = process.env.AUTH_DEV_LOGIN === "true" && process.env.NODE_ENV !== "production";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   secret: process.env.AUTH_SECRET,
@@ -20,46 +20,34 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           }),
         ]
       : []),
-    ...(devLogin
-      ? [
-          Credentials({
-            id: "dev-login",
-            name: "Acceso local",
-            credentials: {
-              email: { label: "Correo", type: "email" },
-              role: { label: "Rol", type: "text" },
-            },
-            authorize: async (credentials) => {
-              const email = String(credentials?.email ?? "")
-                .trim()
-                .toLowerCase();
-              const role = String(credentials?.role ?? "CLIENT") === "ADMIN" ? "ADMIN" : "CLIENT";
-              if (!email) return null;
+    Credentials({
+      id: "credentials",
+      name: "Usuario y contraseña",
+      credentials: {
+        username: { label: "Usuario", type: "text" },
+        password: { label: "Contraseña", type: "password" },
+      },
+      authorize: async (credentials) => {
+        const username = String(credentials?.username ?? "")
+          .trim()
+          .toLowerCase();
+        const password = String(credentials?.password ?? "");
+        if (!username || !password) return null;
 
-              const adminEmail = (process.env.ADMIN_EMAIL ?? "").toLowerCase();
-              const resolvedRole = email === adminEmail ? "ADMIN" : role;
+        const user = await prisma.user.findUnique({ where: { username } });
+        if (!user?.passwordHash) return null;
+        const ok = await bcrypt.compare(password, user.passwordHash);
+        if (!ok) return null;
 
-              const user = await prisma.user.upsert({
-                where: { email },
-                update: { role: resolvedRole },
-                create: {
-                  email,
-                  name: resolvedRole === "ADMIN" ? "Administrador Manita" : "Cliente Manita",
-                  role: resolvedRole,
-                },
-              });
-
-              return {
-                id: user.id,
-                email: user.email,
-                name: user.name,
-                role: user.role,
-                clientCurp: user.clientCurp,
-              };
-            },
-          }),
-        ]
-      : []),
+        return {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role,
+          clientCurp: user.clientCurp,
+        };
+      },
+    }),
   ],
   callbacks: {
     async signIn({ user, account }) {
@@ -84,14 +72,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return true;
     },
     async jwt({ token, user }) {
-      const email = (user?.email ?? token.email)?.toLowerCase();
-      if (email) {
-        const dbUser = await prisma.user.findUnique({ where: { email } });
-        if (dbUser) {
-          token.id = dbUser.id;
-          token.role = dbUser.role;
-          token.clientCurp = dbUser.clientCurp;
-        }
+      if (user?.id) token.id = user.id;
+      const dbUser = token.id
+        ? await prisma.user.findUnique({ where: { id: String(token.id) } })
+        : token.email
+          ? await prisma.user.findUnique({ where: { email: token.email.toLowerCase() } })
+          : null;
+      if (dbUser) {
+        token.id = dbUser.id;
+        token.role = dbUser.role;
+        token.clientCurp = dbUser.clientCurp;
+        token.email = dbUser.email;
       }
       return token;
     },
@@ -108,8 +99,4 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
 export function isGoogleEnabled() {
   return googleEnabled;
-}
-
-export function isDevLoginEnabled() {
-  return devLogin;
 }
