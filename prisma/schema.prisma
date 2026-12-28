@@ -1,0 +1,321 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  CLIENT
+}
+
+enum ClientStatus {
+  PENDIENTE
+  APROBADO
+  RECHAZADO
+}
+
+enum LoanStatus {
+  SOLICITADO
+  APROBADO
+  RECHAZADO
+  ACTIVO
+  VENCIDO
+  LIQUIDADO
+}
+
+enum InstallmentStatus {
+  PENDIENTE
+  PARCIAL
+  PAGADO
+  VENCIDO
+}
+
+enum BankAccountKind {
+  DISPERSION
+  COBRO
+}
+
+enum PaymentStatus {
+  PENDIENTE
+  CONCILIADO
+  RECHAZADO
+}
+
+model User {
+  id            String    @id @default(uuid()) @db.Uuid
+  name          String?
+  email         String    @unique
+  emailVerified DateTime? @map("email_verified") @db.Timestamptz(6)
+  image         String?
+  role          UserRole  @default(CLIENT)
+  clientCurp    String?   @unique @map("client_curp") @db.Char(18)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  client   Client?   @relation(fields: [clientCurp], references: [curp])
+  accounts Account[]
+  sessions Session[]
+  audits   AuditLog[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(uuid()) @db.Uuid
+  userId            String  @map("user_id") @db.Uuid
+  type              String
+  provider          String
+  providerAccountId String  @map("provider_account_id")
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(uuid()) @db.Uuid
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id") @db.Uuid
+  expires      DateTime @db.Timestamptz(6)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime @db.Timestamptz(6)
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+model Client {
+  curp            String       @id @db.Char(18)
+  nombre          String
+  apellidoPaterno String       @map("apellido_paterno")
+  apellidoMaterno String       @map("apellido_materno")
+  fullName        String       @map("full_name")
+  birthDate       DateTime     @map("birth_date") @db.Date
+  claveElector    String       @map("clave_elector")
+  seccion         String
+  phone           String       @unique
+  status          ClientStatus @default(PENDIENTE)
+  knownDirectly   Boolean      @default(false) @map("known_directly")
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user         User?
+  referral     Referral?
+  ineDocuments IneDocument[]
+  loans        Loan[]
+  payments     Payment[]
+
+  @@index([status])
+  @@map("clients")
+}
+
+model Referral {
+  id             String    @id @default(uuid()) @db.Uuid
+  clientCurp     String    @unique @map("client_curp") @db.Char(18)
+  referrerName   String    @map("referrer_name")
+  referrerPhone  String    @map("referrer_phone")
+  verifiedAt     DateTime? @map("verified_at") @db.Timestamptz(6)
+  verifiedById   String?   @map("verified_by_id") @db.Uuid
+  notes          String?
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  client Client @relation(fields: [clientCurp], references: [curp], onDelete: Cascade)
+
+  @@map("referrals")
+}
+
+model IneDocument {
+  id         String   @id @default(uuid()) @db.Uuid
+  clientCurp String   @map("client_curp") @db.Char(18)
+  mimeType   String   @map("mime_type")
+  bytes      Bytes
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  client Client @relation(fields: [clientCurp], references: [curp], onDelete: Cascade)
+
+  @@index([clientCurp])
+  @@map("ine_documents")
+}
+
+model BankAccount {
+  id        String          @id @default(uuid()) @db.Uuid
+  kind      BankAccountKind
+  alias     String
+  bankName  String          @map("bank_name")
+  holder    String
+  clabe     String
+  active    Boolean         @default(true)
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  disbursements Disbursement[]
+  payments      Payment[]
+
+  @@index([kind, active])
+  @@map("bank_accounts")
+}
+
+model Loan {
+  id                String     @id @default(uuid()) @db.Uuid
+  clientCurp        String     @map("client_curp") @db.Char(18)
+  principal         Decimal    @db.Decimal(12, 2)
+  termMonths        Int        @map("term_months")
+  installmentCount  Int        @map("installment_count")
+  monthlyRate       Decimal    @default(0.05) @map("monthly_rate") @db.Decimal(5, 4)
+  interestAmount    Decimal    @map("interest_amount") @db.Decimal(12, 2)
+  totalDue          Decimal    @map("total_due") @db.Decimal(12, 2)
+  status            LoanStatus @default(SOLICITADO)
+  requestedAt       DateTime   @default(now()) @map("requested_at") @db.Timestamptz(6)
+  approvedAt        DateTime?  @map("approved_at") @db.Timestamptz(6)
+  disbursedAt       DateTime?  @map("disbursed_at") @db.Date
+  dueDate           DateTime?  @map("due_date") @db.Date
+  settledAt         DateTime?  @map("settled_at") @db.Timestamptz(6)
+  rejectionReason   String?    @map("rejection_reason")
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  client        Client         @relation(fields: [clientCurp], references: [curp])
+  installments  Installment[]
+  disbursement  Disbursement?
+  payments      Payment[]
+  penalty       Penalty?
+  collectionNotes CollectionNote[]
+
+  @@index([clientCurp, status])
+  @@index([status, dueDate])
+  @@map("loans")
+}
+
+model Installment {
+  id         String            @id @default(uuid()) @db.Uuid
+  loanId     String            @map("loan_id") @db.Uuid
+  number     Int
+  dueDate    DateTime          @map("due_date") @db.Date
+  amount     Decimal           @db.Decimal(12, 2)
+  paidAmount Decimal           @default(0) @map("paid_amount") @db.Decimal(12, 2)
+  status     InstallmentStatus @default(PENDIENTE)
+  paidAt     DateTime?         @map("paid_at") @db.Timestamptz(6)
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  loan         Loan                 @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  allocations  PaymentAllocation[]
+
+  @@unique([loanId, number])
+  @@index([dueDate, status])
+  @@map("installments")
+}
+
+model Disbursement {
+  id            String   @id @default(uuid()) @db.Uuid
+  loanId        String   @unique @map("loan_id") @db.Uuid
+  bankAccountId String   @map("bank_account_id") @db.Uuid
+  amount        Decimal  @db.Decimal(12, 2)
+  reference     String
+  sentAt        DateTime @map("sent_at") @db.Timestamptz(6)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  loan        Loan        @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  bankAccount BankAccount @relation(fields: [bankAccountId], references: [id])
+
+  @@map("disbursements")
+}
+
+model Payment {
+  id            String        @id @default(uuid()) @db.Uuid
+  clientCurp    String        @map("client_curp") @db.Char(18)
+  loanId        String?       @map("loan_id") @db.Uuid
+  bankAccountId String        @map("bank_account_id") @db.Uuid
+  amount        Decimal       @db.Decimal(12, 2)
+  paidAt        DateTime      @map("paid_at") @db.Date
+  reference     String
+  status        PaymentStatus @default(PENDIENTE)
+  notes         String?
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  client      Client              @relation(fields: [clientCurp], references: [curp])
+  loan        Loan?               @relation(fields: [loanId], references: [id])
+  bankAccount BankAccount         @relation(fields: [bankAccountId], references: [id])
+  allocations PaymentAllocation[]
+
+  @@index([clientCurp, status])
+  @@index([paidAt])
+  @@map("payments")
+}
+
+model PaymentAllocation {
+  id            String  @id @default(uuid()) @db.Uuid
+  paymentId     String  @map("payment_id") @db.Uuid
+  installmentId String? @map("installment_id") @db.Uuid
+  penaltyId     String? @map("penalty_id") @db.Uuid
+  amount        Decimal @db.Decimal(12, 2)
+
+  payment     Payment      @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  installment Installment? @relation(fields: [installmentId], references: [id])
+  penalty     Penalty?     @relation(fields: [penaltyId], references: [id])
+
+  @@map("payment_allocations")
+}
+
+model Penalty {
+  id         String   @id @default(uuid()) @db.Uuid
+  loanId     String   @unique @map("loan_id") @db.Uuid
+  amount     Decimal  @db.Decimal(12, 2)
+  paidAmount Decimal  @default(0) @map("paid_amount") @db.Decimal(12, 2)
+  appliedAt  DateTime @default(now()) @map("applied_at") @db.Timestamptz(6)
+
+  loan        Loan                 @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  allocations PaymentAllocation[]
+
+  @@map("penalties")
+}
+
+model CollectionNote {
+  id        String   @id @default(uuid()) @db.Uuid
+  loanId    String   @map("loan_id") @db.Uuid
+  message   String
+  channel   String   @default("whatsapp")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  loan Loan @relation(fields: [loanId], references: [id], onDelete: Cascade)
+
+  @@index([loanId])
+  @@map("collection_notes")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  action    String
+  entity    String
+  entityId  String   @map("entity_id")
+  detail    String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

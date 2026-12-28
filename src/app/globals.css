@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f4fbf4;
+  --foreground: #12351c;
+  --verde: #00b140;
+  --verde-hoja: #8edd65;
+  --verde-fondo: #dbe442;
+  --verde-oscuro: #067a32;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-verde: var(--verde);
+  --color-verde-hoja: var(--verde-hoja);
+  --color-verde-fondo: var(--verde-fondo);
+  --color-verde-oscuro: var(--verde-oscuro);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+.card {
+  @apply rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm;
+}
+
+.btn {
+  @apply inline-flex items-center justify-center rounded-xl bg-verde px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-verde-oscuro disabled:cursor-not-allowed disabled:opacity-60;
+}
+
+.btn-secondary {
+  @apply inline-flex items-center justify-center rounded-xl border border-verde px-4 py-2.5 text-sm font-semibold text-verde-oscuro transition hover:bg-emerald-50;
+}
+
+.input {
+  @apply h-11 w-full rounded-xl border border-stone-300 bg-white px-3 text-sm outline-none focus:border-verde focus:ring-2 focus:ring-verde/20;
+}

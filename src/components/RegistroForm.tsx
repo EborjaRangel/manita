@@ -1,0 +1,181 @@
+"use client";
+
+import { Form, Formik } from "formik";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+import { CameraGuide } from "@/components/CameraGuide";
+import { FormField } from "@/components/FormField";
+import { birthDateFromCurp } from "@/lib/dates";
+import {
+  GLARE_MESSAGE,
+  NOT_SHARP_MESSAGE,
+  assessImageQuality,
+  retakeReason,
+} from "@/lib/ine/imageQuality";
+import { registroSchema } from "@/lib/validations";
+
+type RegistroValues = {
+  nombre: string;
+  apellidoPaterno: string;
+  apellidoMaterno: string;
+  curp: string;
+  birthDate: string;
+  claveElector: string;
+  seccion: string;
+  phone: string;
+  referrerName: string;
+  referrerPhone: string;
+};
+
+const emptyValues: RegistroValues = {
+  nombre: "",
+  apellidoPaterno: "",
+  apellidoMaterno: "",
+  curp: "",
+  birthDate: "",
+  claveElector: "",
+  seccion: "",
+  phone: "",
+  referrerName: "",
+  referrerPhone: "",
+};
+
+export function RegistroForm() {
+  const router = useRouter();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState("");
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [values, setValues] = useState<RegistroValues>(emptyValues);
+
+  async function readFile(next: File) {
+    setMessage("");
+    const quality = await assessImageQuality(next);
+    const reason = retakeReason(quality);
+    if (reason === "glare") {
+      setMessage(GLARE_MESSAGE);
+      return;
+    }
+    if (reason === "blur") {
+      setMessage(NOT_SHARP_MESSAGE);
+      return;
+    }
+    setFile(next);
+    setPreview(URL.createObjectURL(next));
+    setBusy(true);
+    try {
+      const form = new FormData();
+      form.set("ine", next);
+      const response = await fetch("/api/ocr-ine", { method: "POST", body: form });
+      const data = (await response.json()) as {
+        fields?: Partial<RegistroValues> & { birthDate?: string | null };
+        error?: string;
+      };
+      if (!response.ok) throw new Error(data.error ?? "No se pudo leer la INE");
+      const curp = data.fields?.curp ?? "";
+      setValues((current) => ({
+        ...current,
+        nombre: data.fields?.nombre ?? "",
+        apellidoPaterno: data.fields?.apellidoPaterno ?? "",
+        apellidoMaterno: data.fields?.apellidoMaterno ?? "",
+        curp,
+        birthDate: data.fields?.birthDate ?? birthDateFromCurp(curp) ?? "",
+        claveElector: data.fields?.claveElector ?? "",
+        seccion: data.fields?.seccion ?? "",
+      }));
+      setMessage("Revisa los datos leídos de tu INE y completa tu teléfono y referido.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "No se pudo leer la INE");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <section className="card space-y-3">
+        <h1 className="text-2xl font-bold text-verde-oscuro">Registro con INE</h1>
+        <p className="text-sm text-stone-600">
+          Toma una foto nítida del frente de tu INE. Manita lee nombre, CURP y fecha de nacimiento.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <button type="button" className="btn" onClick={() => setCameraOpen(true)}>
+            Tomar foto
+          </button>
+          <button type="button" className="btn-secondary" onClick={() => fileRef.current?.click()}>
+            Subir imagen
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(event) => {
+              const next = event.target.files?.[0];
+              if (next) void readFile(next);
+            }}
+          />
+        </div>
+        {preview ? <img src={preview} alt="Vista previa de la INE" className="max-h-56 rounded-xl" /> : null}
+        {busy ? <p className="text-sm text-verde-oscuro">Leyendo tu INE...</p> : null}
+        {message ? <p className="text-sm text-stone-700">{message}</p> : null}
+      </section>
+
+      <Formik
+        enableReinitialize
+        initialValues={values}
+        validationSchema={registroSchema}
+        onSubmit={async (formValues, helpers) => {
+          if (!file) {
+            setMessage("Primero sube la foto de tu INE.");
+            return;
+          }
+          const form = new FormData();
+          Object.entries(formValues).forEach(([key, value]) => form.set(key, value));
+          form.set("ine", file);
+          const response = await fetch("/api/registro", { method: "POST", body: form });
+          const data = (await response.json()) as { error?: string };
+          if (!response.ok) {
+            setMessage(data.error ?? "No se pudo guardar el registro");
+            helpers.setSubmitting(false);
+            return;
+          }
+          router.push("/mis-prestamos");
+          router.refresh();
+        }}
+      >
+        {({ isSubmitting }) => (
+          <Form className="card grid gap-4 md:grid-cols-2">
+            <FormField name="nombre" label="Nombre" uppercase />
+            <FormField name="apellidoPaterno" label="Apellido paterno" uppercase />
+            <FormField name="apellidoMaterno" label="Apellido materno" uppercase />
+            <FormField name="curp" label="CURP" uppercase maxLength={18} />
+            <FormField name="birthDate" label="Fecha de nacimiento" type="date" />
+            <FormField name="claveElector" label="Clave de elector" uppercase maxLength={18} />
+            <FormField name="seccion" label="Sección" maxLength={4} />
+            <FormField name="phone" label="Tu teléfono" maxLength={10} />
+            <FormField name="referrerName" label="Nombre de quien te refirió" />
+            <FormField name="referrerPhone" label="Teléfono de quien te refirió" maxLength={10} />
+            <div className="md:col-span-2">
+              <button type="submit" className="btn" disabled={isSubmitting || busy}>
+                Enviar registro
+              </button>
+            </div>
+          </Form>
+        )}
+      </Formik>
+
+      {cameraOpen ? (
+        <CameraGuide
+          onCapture={(captured) => {
+            setCameraOpen(false);
+            void readFile(captured);
+          }}
+          onClose={() => setCameraOpen(false)}
+        />
+      ) : null}
+    </div>
+  );
+}
